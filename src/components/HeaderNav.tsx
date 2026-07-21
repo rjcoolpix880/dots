@@ -1,6 +1,6 @@
 import type { ProjectState } from '../types/cad';
 
-export type AppStep = 'step1_characters' | 'step2_equations' | 'step3_main';
+export type AppStep = 'step1_characters' | 'step2_equations' | 'step3_main' | 'step4_packing';
 
 interface HeaderNavProps {
   activeStep: AppStep;
@@ -64,6 +64,17 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
           <div className="step-info">
             <span className="step-title">Main Canvas</span>
             <span className="step-badge">{resolvedDotsCount} dots</span>
+          </div>
+        </button>
+
+        <button
+          className={`step-btn ${activeStep === 'step4_packing' ? 'active' : ''}`}
+          onClick={() => onSelectStep('step4_packing')}
+        >
+          <span className="step-num">4</span>
+          <div className="step-info">
+            <span className="step-title">Space Packing</span>
+            <span className="step-badge">Pack Canvas</span>
           </div>
         </button>
       </nav>

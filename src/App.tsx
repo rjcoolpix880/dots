@@ -4,6 +4,7 @@ import { HeaderNav } from './components/HeaderNav';
 import { CharacterStep } from './components/CharacterStep';
 import { EquationStep } from './components/EquationStep';
 import { MainCanvasStep } from './components/MainCanvasStep';
+import { PackingStep } from './components/PackingStep';
 import type { CharacterBlock, EquationBlock, MainCanvasState, ProjectState } from './types/cad';
 import { createInitialProjectState, exportDotPatternJson, exportProjectJson, importProjectJson, loadProjectFromStorage, saveProjectToStorage } from './utils/storage';
 import { flattenMainCanvas } from './utils/blockUtils';
@@ -108,6 +109,15 @@ export default function App() {
     }));
   };
 
+  const handleUpdatePanelBounds = (width: number, height: number) => {
+    setProjectState(prev => ({
+      ...prev,
+      panelWidth: width,
+      panelHeight: height
+    }));
+  };
+
+
   // Global Export / Import
   const handleExportLaserJson = () => {
     exportDotPatternJson(Array.from(resolvedDots));
@@ -196,6 +206,18 @@ export default function App() {
           onExportLaserJson={handleExportLaserJson}
           onExportProjectJson={handleExportProjectJson}
           onImportProjectJson={handleImportProjectClick}
+          panelWidth={projectState.panelWidth ?? 96}
+          panelHeight={projectState.panelHeight ?? 280}
+          onUpdatePanelBounds={handleUpdatePanelBounds}
+        />
+      )}
+
+      {activeStep === 'step4_packing' && (
+        <PackingStep
+          characters={projectState.characters}
+          resolvedDots={resolvedDots}
+          panelWidth={projectState.panelWidth ?? 96}
+          panelHeight={projectState.panelHeight ?? 280}
         />
       )}
     </div>

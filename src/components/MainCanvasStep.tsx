@@ -11,13 +11,19 @@ interface MainCanvasStepProps {
   onExportLaserJson: () => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
+  panelWidth: number;
+  panelHeight: number;
+  onUpdatePanelBounds: (width: number, height: number) => void;
 }
 
 export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   characters,
   equations,
   mainCanvasState,
-  onUpdateMainCanvas
+  onUpdateMainCanvas,
+  panelWidth,
+  panelHeight,
+  onUpdatePanelBounds
 }) => {
   // Fast Lookup Maps
   const charactersMap = useMemo(() => {
@@ -38,9 +44,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   const [randomPercent, setRandomPercent] = useState(0);
   const [randomSeed, setRandomSeed] = useState(1);
 
-  // Panel boundary settings
-  const [panelWidth, setPanelWidth] = useState(96);
-  const [panelHeight, setPanelHeight] = useState(280);
+  // Panel boundary settings (passed from props)
   const [showPanelOutline, setShowPanelOutline] = useState(true);
   const [renderBlocksBlack, setRenderBlocksBlack] = useState(false);
 
@@ -265,7 +269,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
                     min="10"
                     max="500"
                     value={panelWidth}
-                    onChange={e => setPanelWidth(Math.max(1, Number(e.target.value)))}
+                    onChange={e => onUpdatePanelBounds(Math.max(1, Number(e.target.value)), panelHeight)}
                     className="number-input"
                   />
                 </div>
@@ -276,7 +280,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
                     min="10"
                     max="500"
                     value={panelHeight}
-                    onChange={e => setPanelHeight(Math.max(1, Number(e.target.value)))}
+                    onChange={e => onUpdatePanelBounds(panelWidth, Math.max(1, Number(e.target.value)))}
                     className="number-input"
                   />
                 </div>

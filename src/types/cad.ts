@@ -49,4 +49,6 @@ export interface ProjectState {
   characters: CharacterBlock[];
   equations: EquationBlock[];
   mainCanvas: MainCanvasState;
+  panelWidth?: number;
+  panelHeight?: number;
 }
