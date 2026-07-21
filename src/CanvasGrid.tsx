@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
 
 // --- Constants & Types ---
-const GRID_COLS = 500;
-const GRID_ROWS = 500;
 const BASE_SPACING = 30; // base distance between dot centers horizontally
 const SPACING_X = BASE_SPACING;
 const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
@@ -11,7 +9,13 @@ interface Point { x: number; y: number; }
 interface GridCell { col: number; row: number; }
 interface CopiedPattern {
   referenceCell: GridCell;
-  dots: { dx: number; dy: number }[]; // delta from referenceCell
+  dots: { dx: number; dy: number }[];
+}
+
+export interface PlacedBlockInfo {
+  instanceId: string;
+  origin: GridCell;
+  dots: Set<string>;
 }
 
 interface CanvasGridProps {
@@ -19,7 +23,7 @@ interface CanvasGridProps {
   offDotSize: number;
   randomPercent: number;
   randomSeed: number;
-  onPatternCopied: (hasPattern: boolean) => void;
+  onPatternCopied?: (hasPattern: boolean) => void;
   triggerCopy?: number;
   triggerPaste?: number;
   triggerInvertPaste?: number;
@@ -27,8 +31,35 @@ interface CanvasGridProps {
   triggerRedo?: number;
   triggerClear?: number;
   triggerExport?: number;
-  importPayload?: { dots: string[]; id: number } | null;
+  importPayload?: { dots: string[]; id?: number; resetCamera?: boolean } | null;
   onUndoRedoStateChange?: (canUndo: boolean, canRedo: boolean) => void;
+
+  // Sync callbacks
+  onDotsChange?: (dots: Set<string>) => void;
+
+  // Grid dimensions & baseline bounds
+  gridCols?: number; // default 500
+  gridRows?: number; // default 500
+  baselineLines?: { col: number; row: number; visible: boolean };
+  panelBounds?: { width: number; height: number; visible: boolean };
+
+  // Floating Stamp Mode
+  stampBlockPattern?: { dots: string[]; referenceCell?: GridCell } | null;
+  onStampPlace?: (originCell: GridCell) => void;
+  onCancelStamp?: () => void;
+
+  // Dark Green CAD Block Dots & Block Management
+  blockDots?: Set<string>;
+  placedBlocks?: PlacedBlockInfo[];
+  selectedBlockId?: string | null;
+  selectedBlockIds?: Set<string>;
+  onSelectBlock?: (instanceId: string | null) => void;
+  onSelectBlocks?: (instanceIds: Set<string>) => void;
+  onBlockMove?: (instanceId: string, newOrigin: GridCell) => void;
+  onBlocksMove?: (moves: { instanceId: string; newOrigin: GridCell }[]) => void;
+  onBlockDelete?: (instanceId: string) => void;
+  onBlocksDelete?: (instanceIds: Set<string>) => void;
+  renderBlocksBlack?: boolean;
 }
 
 // --- Seeded PRNG & Blue Noise Generator ---
@@ -122,17 +153,77 @@ export default function CanvasGrid({
   triggerClear,
   triggerExport,
   importPayload,
-  onUndoRedoStateChange
+  onUndoRedoStateChange,
+  onDotsChange,
+  gridCols = 500,
+  gridRows = 500,
+  baselineLines,
+  panelBounds,
+  stampBlockPattern,
+  onStampPlace,
+  onCancelStamp,
+  blockDots,
+  placedBlocks = [],
+  selectedBlockId = null,
+  selectedBlockIds,
+  onSelectBlock,
+  onSelectBlocks,
+  onBlockMove,
+  onBlocksMove,
+  onBlockDelete,
+  onBlocksDelete,
+  renderBlocksBlack = false
 }: CanvasGridProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const GRID_COLS = gridCols;
+  const GRID_ROWS = gridRows;
+
+  // Effective selected block IDs
+  const effectiveSelectedBlockIds = useMemo(() => {
+    if (selectedBlockIds && selectedBlockIds.size > 0) return selectedBlockIds;
+    if (selectedBlockId) return new Set([selectedBlockId]);
+    return new Set<string>();
+  }, [selectedBlockIds, selectedBlockId]);
+
+  const notifySelectBlocks = (ids: Set<string>) => {
+    if (onSelectBlocks) {
+      onSelectBlocks(ids);
+    } else if (onSelectBlock) {
+      onSelectBlock(ids.size > 0 ? Array.from(ids)[0] : null);
+    }
+  };
+
+  const notifyBlocksMove = (moves: { instanceId: string; newOrigin: GridCell }[]) => {
+    if (onBlocksMove) {
+      onBlocksMove(moves);
+    } else if (onBlockMove) {
+      moves.forEach(m => onBlockMove(m.instanceId, m.newOrigin));
+    }
+  };
+
+  const notifyDeleteBlocks = (ids: Set<string>) => {
+    if (onBlocksDelete) {
+      onBlocksDelete(ids);
+    } else if (onBlockDelete) {
+      ids.forEach(id => onBlockDelete(id));
+    }
+  };
 
   // State for rendering and interaction
   const [onDots, setOnDots] = useState<Set<string>>(new Set());
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   
-  // Interaction refs to avoid unnecessary re-renders during drag
+  // Interaction refs
   const isPanning = useRef(false);
   const isSelecting = useRef(false);
+
+  // Combined Drag refs for multi-block + manual dot dragging
+  const isDraggingCombined = useRef(false);
+  const dragStartCell = useRef<GridCell | null>(null);
+  const initialBlockOrigins = useRef<Map<string, GridCell>>(new Map());
+  const initialManualDots = useRef<GridCell[]>([]);
+
   const lastMouse = useRef<Point>({ x: 0, y: 0 });
   const selectionStart = useRef<Point | null>(null);
   const selectionEnd = useRef<Point | null>(null);
@@ -156,6 +247,11 @@ export default function CanvasGrid({
   const futureRef = useRef<Set<string>[]>([]);
   const dragInitialDots = useRef<Set<string> | null>(null);
 
+  const updateDotsState = (newDots: Set<string>) => {
+    setOnDots(newDots);
+    if (onDotsChange) onDotsChange(newDots);
+  };
+
   const notifyUndoRedo = () => {
     if (onUndoRedoStateChange) {
       onUndoRedoStateChange(pastRef.current.length > 0, futureRef.current.length > 0);
@@ -175,7 +271,7 @@ export default function CanvasGrid({
     if (pastRef.current.length === 0) return;
     const previousState = pastRef.current.pop()!;
     futureRef.current.push(new Set(onDots));
-    setOnDots(previousState);
+    updateDotsState(previousState);
     setSelectedDots(new Set());
     notifyUndoRedo();
   };
@@ -184,20 +280,18 @@ export default function CanvasGrid({
     if (futureRef.current.length === 0) return;
     const nextState = futureRef.current.pop()!;
     pastRef.current.push(new Set(onDots));
-    setOnDots(nextState);
+    updateDotsState(nextState);
     setSelectedDots(new Set());
     notifyUndoRedo();
   };
   
-  // Blue Noise tile memoized by randomSeed
   const blueNoiseTile = useMemo(() => {
     return generateBlueNoiseTile(randomSeed);
   }, [randomSeed]);
 
-  // Ref to always hold the latest draw function to avoid stale closures
   const drawRef = useRef<() => void>(() => {});
 
-  // --- External Triggers (Copy, Paste, Undo, Redo, Clear, Export, Import) ---
+  // --- External Triggers ---
   useEffect(() => {
     if (triggerCopy) handleCopy();
   }, [triggerCopy]);
@@ -227,12 +321,12 @@ export default function CanvasGrid({
   useEffect(() => {
     if (triggerClear) {
       pushHistory(onDots);
-      setOnDots(new Set());
+      updateDotsState(new Set());
       setSelectedDots(new Set());
       setIsPasting(false);
       setIsInvertedPaste(false);
       copiedPattern.current = null;
-      onPatternCopied(false);
+      if (onPatternCopied) onPatternCopied(false);
     }
   }, [triggerClear]);
 
@@ -249,17 +343,20 @@ export default function CanvasGrid({
     }
   }, [triggerExport]);
 
-  // Handle actual import data when parent provides it
+  // Track last rendered dots string to detect real updates live without resetting camera
+  const lastDotsStrRef = useRef<string>('');
+
+  // Handle dot pattern updates from parent steps
   useEffect(() => {
     if (importPayload && importPayload.dots) {
-      try {
-        pushHistory(onDots);
+      const dotsStr = importPayload.dots.join(';');
+      if (dotsStr !== lastDotsStrRef.current) {
+        lastDotsStrRef.current = dotsStr;
         const newDots = new Set<string>(importPayload.dots);
         setOnDots(newDots);
-        setSelectedDots(new Set());
 
-        // Auto-center camera view on imported pattern
-        if (newDots.size > 0) {
+        // ONLY auto-center camera if explicitly requested (e.g. on initial load or explicit file import)
+        if (importPayload.resetCamera || (transform.scale === 1 && transform.x === 0 && transform.y === 0 && newDots.size > 0)) {
           let minCol = Infinity, maxCol = -Infinity;
           let minRow = Infinity, maxRow = -Infinity;
 
@@ -285,9 +382,9 @@ export default function CanvasGrid({
           const canvasWidth = window.innerWidth || 1000;
           const canvasHeight = window.innerHeight || 800;
 
-          const scaleX = (canvasWidth * 0.8) / patternWidth;
-          const scaleY = (canvasHeight * 0.8) / patternHeight;
-          const targetScale = Math.min(1.5, Math.max(0.2, Math.min(scaleX, scaleY)));
+          const scaleX = (canvasWidth * 0.7) / patternWidth;
+          const scaleY = (canvasHeight * 0.7) / patternHeight;
+          const targetScale = Math.min(1.8, Math.max(0.15, Math.min(scaleX, scaleY)));
 
           setTransform({
             x: canvasWidth / 2 - centerWorldX * targetScale,
@@ -295,11 +392,9 @@ export default function CanvasGrid({
             scale: targetScale
           });
         }
-      } catch (e) {
-        console.error("Invalid import data", e);
       }
     }
-  }, [importPayload]);
+  }, [importPayload, gridCols, gridRows]);
 
 
   // --- Coordinate Math ---
@@ -307,10 +402,6 @@ export default function CanvasGrid({
     const originalRow = ref.row + dy;
     let correction = 0;
     
-    // Hex grid (60-degree offset) correction logic:
-    // When moving a pattern from an even row to an odd row (or vice versa), 
-    // the staggered nature of the grid requires us to shift the column index of alternating rows
-    // so that the geometric shape is perfectly preserved.
     if (ref.row % 2 === 0 && target.row % 2 !== 0 && originalRow % 2 !== 0) correction = 1;
     if (ref.row % 2 !== 0 && target.row % 2 === 0 && originalRow % 2 === 0) correction = -1;
     
@@ -352,7 +443,6 @@ export default function CanvasGrid({
   const handleCopy = () => {
     if (selectedDots.size === 0) return;
     
-    // Find reference cell (e.g., top-left-most selected dot)
     let minRow = Infinity;
     let minCol = Infinity;
     const dotsArray = Array.from(selectedDots).map(parseCellKey);
@@ -373,7 +463,49 @@ export default function CanvasGrid({
     }));
 
     copiedPattern.current = { referenceCell: refCell, dots: patternDots };
-    onPatternCopied(true);
+    if (onPatternCopied) onPatternCopied(true);
+  };
+
+  const startCombinedDrag = (e: React.PointerEvent, startCell: GridCell, activeBlockIdsOverride?: Set<string>) => {
+    const activeBlockIds = activeBlockIdsOverride || effectiveSelectedBlockIds;
+
+    isDraggingCombined.current = true;
+    dragStartCell.current = startCell;
+    dragInitialDots.current = new Set(onDots);
+
+    // Record initial block origins
+    const initialOriginsMap = new Map<string, GridCell>();
+    activeBlockIds.forEach(id => {
+      const blk = placedBlocks.find(b => b.instanceId === id);
+      if (blk) initialOriginsMap.set(id, { ...blk.origin });
+    });
+    initialBlockOrigins.current = initialOriginsMap;
+
+    // Record initial manual dots (only manual dots in selectedDots)
+    const initialManualList: GridCell[] = [];
+    selectedDots.forEach(k => {
+      if (!blockDots || !blockDots.has(k)) {
+        initialManualList.push(parseCellKey(k));
+      }
+    });
+    initialManualDots.current = initialManualList;
+
+    if (initialManualList.length > 0) {
+      const patternDots = initialManualList.map(c => ({
+        dx: c.col - startCell.col,
+        dy: c.row - startCell.row
+      }));
+      dragPattern.current = { referenceCell: startCell, dots: patternDots };
+
+      // Temporarily remove initial manual dots from onDots during drag
+      const newDots = new Set(onDots);
+      initialManualList.forEach(c => newDots.delete(getCellKey(c.col, c.row)));
+      updateDotsState(newDots);
+    } else {
+      dragPattern.current = null;
+    }
+
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
 
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -385,62 +517,89 @@ export default function CanvasGrid({
     selectionModifiers.current = { shift: e.shiftKey, alt: e.altKey };
 
     if (e.button === 2 || e.button === 1 || (e.button === 0 && isSpacePressed.current)) {
-      // Right click, middle click, or Space+left click = Pan
+      // Pan
       isPanning.current = true;
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     } else if (e.button === 0) {
+      const world = getScreenToWorld(x, y);
+      const cell = getWorldToCell(world.x, world.y);
+      const key = getCellKey(cell.col, cell.row);
+
+      // 1. Floating stamp mode placement
+      if (stampBlockPattern && onStampPlace && hoverCell.current) {
+        onStampPlace(hoverCell.current);
+        return;
+      }
+
+      // 2. Check if user clicked on an existing CAD block instance or selected manual dot
+      const hitBlock = placedBlocks.find(b => b.dots.has(key));
+      const isManualDot = onDots.has(key) && (!blockDots || !blockDots.has(key));
+      const isSelectedManualDot = isManualDot && selectedDots.has(key);
+      const isSelectedBlock = hitBlock && effectiveSelectedBlockIds.has(hitBlock.instanceId);
+
+      const isHitOnSelection = isSelectedBlock || isSelectedManualDot;
+
+      if (isHitOnSelection && !e.shiftKey && !e.altKey) {
+        startCombinedDrag(e, cell);
+        return;
+      }
+
+      // 3. Click on a CAD block instance
+      if (hitBlock) {
+        let nextSelectedBlockIds: Set<string>;
+        if (e.shiftKey) {
+          nextSelectedBlockIds = new Set(effectiveSelectedBlockIds);
+          if (nextSelectedBlockIds.has(hitBlock.instanceId)) {
+            nextSelectedBlockIds.delete(hitBlock.instanceId);
+          } else {
+            nextSelectedBlockIds.add(hitBlock.instanceId);
+          }
+        } else if (e.altKey) {
+          nextSelectedBlockIds = new Set(effectiveSelectedBlockIds);
+          nextSelectedBlockIds.delete(hitBlock.instanceId);
+        } else {
+          nextSelectedBlockIds = new Set([hitBlock.instanceId]);
+          setSelectedDots(new Set()); // clear manual dots selection when selecting single block
+        }
+
+        notifySelectBlocks(nextSelectedBlockIds);
+
+        if (!e.shiftKey && !e.altKey) {
+          startCombinedDrag(e, cell, nextSelectedBlockIds);
+        } else {
+          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        }
+        return;
+      }
+
+      // 4. Paste Action
       if (isPasting && copiedPattern.current && hoverCell.current) {
-        // Paste action
         pushHistory(onDots);
         const target = hoverCell.current;
         const newDots = new Set(onDots);
         copiedPattern.current.dots.forEach(d => {
           const shifted = getShiftedCell(target, copiedPattern.current!.referenceCell, d.dx, d.dy);
-          const key = getCellKey(shifted.col, shifted.row);
+          const k = getCellKey(shifted.col, shifted.row);
           if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
             if (isInvertedPaste) {
-              newDots.delete(key);
+              newDots.delete(k);
             } else {
-              newDots.add(key);
+              newDots.add(k);
             }
           }
         });
-        setOnDots(newDots);
+        updateDotsState(newDots);
         setIsPasting(false);
         setIsInvertedPaste(false);
       } else {
-        // Left click
-        const world = getScreenToWorld(x, y);
-        const cell = getWorldToCell(world.x, world.y);
-        const key = getCellKey(cell.col, cell.row);
-        
-        if (selectedDots.size > 0 && selectedDots.has(key) && !e.shiftKey && !e.altKey) {
-          // Initialize dragging selection (move selected dots)
-          dragInitialDots.current = new Set(onDots);
-          isDraggingSelection.current = true;
-          hoverCell.current = cell;
-          
-          const dotsArray = Array.from(selectedDots).map(parseCellKey);
-          const patternDots = dotsArray.map(c => ({
-            dx: c.col - cell.col,
-            dy: c.row - cell.row
-          }));
-          
-          dragPattern.current = { referenceCell: cell, dots: patternDots };
-          
-          // Remove selected dots from grid temporarily while dragging
-          const newDots = new Set(onDots);
-          selectedDots.forEach(k => newDots.delete(k));
-          setOnDots(newDots);
-          
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
-        } else {
-          // Box Select (normal, Shift-Add, or Alt-Subtract)
-          isSelecting.current = true;
-          selectionStart.current = { x, y };
-          selectionEnd.current = { x, y };
-          (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        // 5. Start selection or manual dot drag
+        if (!e.shiftKey && !e.altKey) {
+          notifySelectBlocks(new Set()); // clear block selection when clicking outside without shift/alt
         }
+        isSelecting.current = true;
+        selectionStart.current = { x, y };
+        selectionEnd.current = { x, y };
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
       }
     }
   };
@@ -455,9 +614,29 @@ export default function CanvasGrid({
       const dy = y - lastMouse.current.y;
       setTransform(prev => ({ ...prev, x: prev.x + dx, y: prev.y + dy }));
       lastMouse.current = { x, y };
+    } else if (isDraggingCombined.current && dragStartCell.current) {
+      const world = getScreenToWorld(x, y);
+      const cell = getWorldToCell(world.x, world.y);
+
+      // Move blocks live!
+      if (initialBlockOrigins.current.size > 0) {
+        const moves: { instanceId: string; newOrigin: GridCell }[] = [];
+        initialBlockOrigins.current.forEach((initialOrigin, instanceId) => {
+          const dx = initialOrigin.col - dragStartCell.current!.col;
+          const dy = initialOrigin.row - dragStartCell.current!.row;
+          const newOrigin = getShiftedCell(cell, dragStartCell.current!, dx, dy);
+          moves.push({ instanceId, newOrigin });
+        });
+        notifyBlocksMove(moves);
+      }
+
+      if (!hoverCell.current || hoverCell.current.col !== cell.col || hoverCell.current.row !== cell.row) {
+        hoverCell.current = cell;
+        requestAnimationFrame(() => drawRef.current());
+      }
     } else if (isSelecting.current) {
       selectionEnd.current = { x, y };
-      requestAnimationFrame(() => drawRef.current()); // force re-render for selection box
+      requestAnimationFrame(() => drawRef.current());
     } else if (isDraggingSelection.current && dragPattern.current) {
       const world = getScreenToWorld(x, y);
       const cell = getWorldToCell(world.x, world.y);
@@ -466,45 +645,53 @@ export default function CanvasGrid({
         requestAnimationFrame(() => drawRef.current());
       }
     } else {
-      // Hovering (for pasting)
       const world = getScreenToWorld(x, y);
       const cell = getWorldToCell(world.x, world.y);
       
       if (!hoverCell.current || hoverCell.current.col !== cell.col || hoverCell.current.row !== cell.row) {
         hoverCell.current = cell;
-        if (isPasting) requestAnimationFrame(() => drawRef.current());
+        if (isPasting || stampBlockPattern) requestAnimationFrame(() => drawRef.current());
       }
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
     isPanning.current = false;
-    
-    if (isDraggingSelection.current && dragPattern.current && hoverCell.current) {
-      isDraggingSelection.current = false;
+
+    if (isDraggingCombined.current && dragStartCell.current) {
+      isDraggingCombined.current = false;
+      const targetCell = hoverCell.current || dragStartCell.current;
+
       if (dragInitialDots.current) {
         pushHistory(dragInitialDots.current);
         dragInitialDots.current = null;
       }
-      const target = hoverCell.current;
-      const newDots = new Set(onDots);
-      const newSelected = new Set<string>();
-      
-      dragPattern.current.dots.forEach(d => {
-        const shifted = getShiftedCell(target, dragPattern.current!.referenceCell, d.dx, d.dy);
-        const key = getCellKey(shifted.col, shifted.row);
-        if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
-          newDots.add(key);
-          newSelected.add(key);
-        }
-      });
-      
-      setOnDots(newDots);
-      setSelectedDots(newSelected);
+
+      if (dragPattern.current && initialManualDots.current.length > 0) {
+        const newDots = new Set(onDots);
+        const newSelectedDots = new Set<string>();
+
+        dragPattern.current.dots.forEach(d => {
+          const shifted = getShiftedCell(targetCell, dragPattern.current!.referenceCell, d.dx, d.dy);
+          const key = getCellKey(shifted.col, shifted.row);
+          if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
+            newDots.add(key);
+            newSelectedDots.add(key);
+          }
+        });
+
+        updateDotsState(newDots);
+        setSelectedDots(newSelectedDots);
+      }
+
       dragPattern.current = null;
+      initialBlockOrigins.current.clear();
+      initialManualDots.current = [];
+      dragStartCell.current = null;
+
       (e.target as HTMLElement).releasePointerCapture(e.pointerId);
       requestAnimationFrame(() => drawRef.current());
-      return; // Exit early
+      return;
     }
     
     if (isSelecting.current) {
@@ -522,31 +709,33 @@ export default function CanvasGrid({
           const cell = getWorldToCell(world.x, world.y);
           if (cell.col >= 0 && cell.col < GRID_COLS && cell.row >= 0 && cell.row < GRID_ROWS) {
             const key = getCellKey(cell.col, cell.row);
-            
-            if (isShift) {
-              // Add to selection if ON dot
-              if (onDots.has(key)) {
+            const isBlockHit = blockDots ? blockDots.has(key) : false;
+
+            if (!isBlockHit) {
+              if (isShift) {
+                if (onDots.has(key)) {
+                  setSelectedDots(prev => {
+                    const next = new Set(prev);
+                    next.add(key);
+                    return next;
+                  });
+                }
+              } else if (isAlt) {
                 setSelectedDots(prev => {
                   const next = new Set(prev);
-                  next.add(key);
+                  next.delete(key);
                   return next;
                 });
+              } else {
+                // Single click toggle manual dot
+                pushHistory(onDots);
+                const newDots = new Set(onDots);
+                if (newDots.has(key)) newDots.delete(key);
+                else newDots.add(key);
+                updateDotsState(newDots);
+                setSelectedDots(new Set());
+                notifySelectBlocks(new Set());
               }
-            } else if (isAlt) {
-              // Remove from selection
-              setSelectedDots(prev => {
-                const next = new Set(prev);
-                next.delete(key);
-                return next;
-              });
-            } else {
-              // Normal single click toggle dot state and clear selection
-              pushHistory(onDots);
-              const newDots = new Set(onDots);
-              if (newDots.has(key)) newDots.delete(key);
-              else newDots.add(key);
-              setOnDots(newDots);
-              setSelectedDots(new Set());
             }
           }
         } else {
@@ -559,33 +748,45 @@ export default function CanvasGrid({
           const tl = getScreenToWorld(minScreenX, minScreenY);
           const br = getScreenToWorld(maxScreenX, maxScreenY);
           
-          const boxSelected = new Set<string>();
-          // Only iterate through "ON" dots to see if they are in the box
+          const boxSelectedManualDots = new Set<string>();
+          const boxSelectedBlockIds = new Set<string>();
+
           onDots.forEach(key => {
             const cell = parseCellKey(key);
             const world = getCellToWorld(cell.col, cell.row);
             if (world.x >= tl.x && world.x <= br.x && world.y >= tl.y && world.y <= br.y) {
-              boxSelected.add(key);
+              if (blockDots && blockDots.has(key)) {
+                const parentBlock = placedBlocks.find(b => b.dots.has(key));
+                if (parentBlock) {
+                  boxSelectedBlockIds.add(parentBlock.instanceId);
+                }
+              } else {
+                boxSelectedManualDots.add(key);
+              }
             }
           });
 
           if (isShift) {
-            // Additive box selection
             setSelectedDots(prev => {
               const next = new Set(prev);
-              boxSelected.forEach(k => next.add(k));
+              boxSelectedManualDots.forEach(k => next.add(k));
               return next;
             });
+            const mergedBlockIds = new Set(effectiveSelectedBlockIds);
+            boxSelectedBlockIds.forEach(id => mergedBlockIds.add(id));
+            notifySelectBlocks(mergedBlockIds);
           } else if (isAlt) {
-            // Subtractive box selection
             setSelectedDots(prev => {
               const next = new Set(prev);
-              boxSelected.forEach(k => next.delete(k));
+              boxSelectedManualDots.forEach(k => next.delete(k));
               return next;
             });
+            const remainingBlockIds = new Set(effectiveSelectedBlockIds);
+            boxSelectedBlockIds.forEach(id => remainingBlockIds.delete(id));
+            notifySelectBlocks(remainingBlockIds);
           } else {
-            // Replace selection
-            setSelectedDots(boxSelected);
+            setSelectedDots(boxSelectedManualDots);
+            notifySelectBlocks(boxSelectedBlockIds);
           }
         }
       }
@@ -605,11 +806,9 @@ export default function CanvasGrid({
     const zoomSpeed = 0.1;
     const delta = e.deltaY > 0 ? 1 - zoomSpeed : 1 + zoomSpeed;
     
-    // Limit zoom to prevent floating point issues or losing the grid
     let newScale = transform.scale * delta;
     newScale = Math.max(0.05, Math.min(newScale, 10));
 
-    // Math to keep the mouse point stationary during zoom
     const targetX = (mouseX - transform.x) / transform.scale;
     const targetY = (mouseY - transform.y) / transform.scale;
 
@@ -620,11 +819,10 @@ export default function CanvasGrid({
     });
   };
 
-  // Keyboard events for Copy/Paste, Undo/Redo & Space pan
+  // Keyboard events
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in an input
-      if (document.activeElement?.tagName === 'INPUT') return;
+      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
 
       if (e.code === 'Space') {
         isSpacePressed.current = true;
@@ -632,11 +830,8 @@ export default function CanvasGrid({
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         handleRedo();
@@ -660,19 +855,26 @@ export default function CanvasGrid({
         setIsPasting(false);
         setIsInvertedPaste(false);
         setSelectedDots(new Set());
+        notifySelectBlocks(new Set());
+        if (onCancelStamp) onCancelStamp();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (effectiveSelectedBlockIds.size > 0) {
+          notifyDeleteBlocks(effectiveSelectedBlockIds);
+          notifySelectBlocks(new Set());
+        }
+
         if (selectedDots.size > 0) {
           pushHistory(onDots);
           const newDots = new Set(onDots);
           selectedDots.forEach(key => newDots.delete(key));
-          setOnDots(newDots);
+          updateDotsState(newDots);
           setSelectedDots(new Set());
         }
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === 'INPUT') return;
+      if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'SELECT') return;
       if (e.code === 'Space') {
         isSpacePressed.current = false;
       }
@@ -684,7 +886,7 @@ export default function CanvasGrid({
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [selectedDots, onDots, isPasting]);
+  }, [selectedDots, onDots, isPasting, effectiveSelectedBlockIds, onBlocksDelete, onBlockDelete, onSelectBlocks, onSelectBlock]);
 
   // --- Render Loop ---
   const draw = () => {
@@ -700,11 +902,9 @@ export default function CanvasGrid({
     ctx.translate(transform.x, transform.y);
     ctx.scale(transform.scale, transform.scale);
 
-    // Calculate visible bounds to cull rendering
     const tl = getScreenToWorld(0, 0);
     const br = getScreenToWorld(width, height);
     
-    // Add margin for culling so dots on the edge don't pop in/out abruptly
     const paddingX = Math.max(onDotSize, offDotSize) / transform.scale + SPACING_X;
     const paddingY = Math.max(onDotSize, offDotSize) / transform.scale + SPACING_Y;
 
@@ -714,7 +914,66 @@ export default function CanvasGrid({
     const startCol = Math.max(0, Math.floor((tl.x - paddingX) / SPACING_X));
     const endCol = Math.min(GRID_COLS - 1, Math.ceil((br.x + paddingX) / SPACING_X));
 
-    // 1 & 2. Draw Grid Dots (with non-destructive size-variation Randomizer overlay)
+    // 0. Draw Baseline Lines
+    if (baselineLines && baselineLines.visible) {
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+
+      if (baselineLines.row >= 0 && baselineLines.row < GRID_ROWS) {
+        const yPos = baselineLines.row * SPACING_Y;
+        ctx.beginPath();
+        ctx.moveTo(0, yPos);
+        ctx.lineTo(GRID_COLS * SPACING_X, yPos);
+        ctx.stroke();
+      }
+
+      if (baselineLines.col >= 0 && baselineLines.col < GRID_COLS) {
+        const xPos = baselineLines.col * SPACING_X;
+        ctx.beginPath();
+        ctx.moveTo(xPos, 0);
+        ctx.lineTo(xPos, GRID_ROWS * SPACING_Y);
+        ctx.stroke();
+      }
+
+      ctx.setLineDash([]);
+
+      const intersectPos = getCellToWorld(baselineLines.col, baselineLines.row);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(intersectPos.x, intersectPos.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 0b. Draw Panel Boundary Outline
+    if (panelBounds && panelBounds.visible) {
+      const pWidth = panelBounds.width;
+      const pHeight = panelBounds.height;
+      const startC = Math.max(0, Math.round((GRID_COLS - pWidth) / 2));
+      const startR = Math.max(0, Math.round((GRID_ROWS - pHeight) / 2));
+
+      const topLeftWorld = getCellToWorld(startC, startR);
+      const botRightWorld = getCellToWorld(startC + pWidth, startR + pHeight);
+
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(
+        topLeftWorld.x - SPACING_X / 2,
+        topLeftWorld.y - SPACING_Y / 2,
+        botRightWorld.x - topLeftWorld.x + SPACING_X,
+        botRightWorld.y - topLeftWorld.y + SPACING_Y
+      );
+
+      ctx.font = '12px Inter, sans-serif';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText(
+        `PANEL BOUNDS: ${pWidth} × ${pHeight} units`,
+        topLeftWorld.x - SPACING_X / 2 + 6,
+        topLeftWorld.y - SPACING_Y / 2 - 8
+      );
+    }
+
+    // 1 & 2. Draw Grid Dots
     const threshold = randomPercent / 100;
     const maxShift = Math.max(0, (onDotSize - offDotSize) / 2);
 
@@ -724,6 +983,17 @@ export default function CanvasGrid({
       for (let col = startCol; col <= endCol; col++) {
         const key = getCellKey(col, row);
         const baseIsOn = onDots.has(key);
+        const isBlockDot = blockDots ? blockDots.has(key) : false;
+
+        let isSelectedBlockDot = false;
+        if (isBlockDot && effectiveSelectedBlockIds.size > 0) {
+          const parentBlock = placedBlocks.find(b => b.dots.has(key));
+          if (parentBlock && effectiveSelectedBlockIds.has(parentBlock.instanceId)) {
+            isSelectedBlockDot = true;
+          }
+        }
+
+        const isSelected = selectedDots.has(key) || isSelectedBlockDot;
         
         let sizeShift = 0;
         if (threshold > 0) {
@@ -736,11 +1006,18 @@ export default function CanvasGrid({
         }
 
         const world = getCellToWorld(col, row);
-        const isSelected = selectedDots.has(key);
 
         if (baseIsOn) {
           const renderSize = Math.max(1, onDotSize - sizeShift);
-          ctx.fillStyle = isSelected ? '#3b82f6' : '#000000';
+
+          if (isSelected) {
+            ctx.fillStyle = '#3b82f6';
+          } else if (isBlockDot) {
+            ctx.fillStyle = renderBlocksBlack ? '#000000' : '#15803d'; // Black or Dark Green for linked CAD block dots
+          } else {
+            ctx.fillStyle = '#000000'; // Black for manual dots
+          }
+
           ctx.beginPath();
           ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
           ctx.fill();
@@ -770,14 +1047,66 @@ export default function CanvasGrid({
       }
     }
 
-    // 3. Draw Pasting or Dragging Ghost
-    if ((isPasting && copiedPattern.current) || (isDraggingSelection.current && dragPattern.current)) {
+    // 2b. Draw Selected CAD Block Bounding Box Highlight(s)
+    if (effectiveSelectedBlockIds.size > 0 && placedBlocks.length > 0) {
+      effectiveSelectedBlockIds.forEach(id => {
+        const activeBlock = placedBlocks.find(b => b.instanceId === id);
+        if (activeBlock && activeBlock.dots.size > 0) {
+          let minC = Infinity, maxC = -Infinity, minR = Infinity, maxR = -Infinity;
+          activeBlock.dots.forEach(key => {
+            const cell = parseCellKey(key);
+            if (cell.col < minC) minC = cell.col;
+            if (cell.col > maxC) maxC = cell.col;
+            if (cell.row < minR) minR = cell.row;
+            if (cell.row > maxR) maxR = cell.row;
+          });
+
+          const tlWorld = getCellToWorld(minC, minR);
+          const brWorld = getCellToWorld(maxC, maxR);
+          const pad = onDotSize + 4;
+
+          ctx.strokeStyle = '#15803d';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(
+            tlWorld.x - pad,
+            tlWorld.y - pad,
+            brWorld.x - tlWorld.x + pad * 2,
+            brWorld.y - tlWorld.y + pad * 2
+          );
+          ctx.setLineDash([]);
+        }
+      });
+    }
+
+    // 3. Draw Pasting or Dragging or Stamp Floating Preview Ghost
+    if (stampBlockPattern && hoverCell.current) {
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = '#15803d';
+      const target = hoverCell.current;
+      const refCell = stampBlockPattern.referenceCell || { col: 0, row: 0 };
+
+      stampBlockPattern.dots.forEach(dotKey => {
+        const cell = parseCellKey(dotKey);
+        const dx = cell.col - refCell.col;
+        const dy = cell.row - refCell.row;
+        const shifted = getShiftedCell(target, refCell, dx, dy);
+
+        if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
+          const world = getCellToWorld(shifted.col, shifted.row);
+          ctx.beginPath();
+          ctx.arc(world.x, world.y, onDotSize, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.globalAlpha = 1.0;
+    } else if ((isPasting && copiedPattern.current) || (isDraggingCombined.current && dragPattern.current) || (isDraggingSelection.current && dragPattern.current)) {
       const activePattern = isPasting ? copiedPattern.current : dragPattern.current;
       if (activePattern && hoverCell.current) {
         ctx.globalAlpha = 0.6;
         ctx.fillStyle = isPasting
-          ? (isInvertedPaste ? '#ef4444' : '#10b981') // Red for eraser/invert, green for stamp
-          : '#3b82f6'; // Blue for drag
+          ? (isInvertedPaste ? '#ef4444' : '#10b981')
+          : '#3b82f6';
         const target = hoverCell.current;
         activePattern.dots.forEach(d => {
           const shifted = getShiftedCell(target, activePattern.referenceCell, d.dx, d.dy);
@@ -787,7 +1116,6 @@ export default function CanvasGrid({
             ctx.arc(world.x, world.y, onDotSize, 0, Math.PI * 2);
             ctx.fill();
 
-            // Inner circle ring for invert paste eraser mode
             if (isPasting && isInvertedPaste) {
               ctx.strokeStyle = '#ffffff';
               ctx.lineWidth = 1.5;
@@ -803,7 +1131,7 @@ export default function CanvasGrid({
 
     ctx.restore();
 
-    // 4. Draw Selection Box (Screen Space)
+    // 4. Draw Selection Box
     if (isSelecting.current && selectionStart.current && selectionEnd.current) {
       const minX = Math.min(selectionStart.current.x, selectionEnd.current.x);
       const minY = Math.min(selectionStart.current.y, selectionEnd.current.y);
@@ -811,13 +1139,13 @@ export default function CanvasGrid({
       const h = Math.abs(selectionEnd.current.y - selectionStart.current.y);
       
       if (selectionModifiers.current.alt) {
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.2)'; // Red for subtractive selection
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
         ctx.strokeStyle = 'rgba(239, 68, 68, 0.8)';
       } else if (selectionModifiers.current.shift) {
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.2)'; // Green for additive selection
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.2)';
         ctx.strokeStyle = 'rgba(16, 185, 129, 0.8)';
       } else {
-        ctx.fillStyle = 'rgba(59, 130, 246, 0.2)'; // Blue for new selection
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.2)';
         ctx.strokeStyle = 'rgba(59, 130, 246, 0.8)';
       }
       ctx.lineWidth = 1;
@@ -826,14 +1154,16 @@ export default function CanvasGrid({
     }
   };
   
-  drawRef.current = draw; // Update the ref on every render
+  drawRef.current = draw;
 
-  // Re-draw whenever state changes that affects rendering
   useEffect(() => {
     draw();
-  }, [transform, onDots, selectedDots, isPasting, isInvertedPaste, onDotSize, offDotSize, randomPercent, randomSeed, blueNoiseTile]);
+  }, [
+    transform, onDots, selectedDots, isPasting, isInvertedPaste, onDotSize, offDotSize,
+    randomPercent, randomSeed, blueNoiseTile, gridCols, gridRows, baselineLines, panelBounds,
+    stampBlockPattern, blockDots, placedBlocks, effectiveSelectedBlockIds, renderBlocksBlack
+  ]);
 
-  // Handle resize
   useEffect(() => {
     const handleResize = () => {
       if (canvasRef.current) {
@@ -844,13 +1174,19 @@ export default function CanvasGrid({
     };
     
     window.addEventListener('resize', handleResize);
-    handleResize(); // Initial setup
+    handleResize();
     
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
   return (
     <>
+      {stampBlockPattern && (
+        <div className="paste-banner normal">
+          <span>📍 STAMP MODE: Click anywhere on grid to place block</span>
+          <span className="sub-text">Press <kbd>Esc</kbd> or click Cancel Stamp to stop</span>
+        </div>
+      )}
       {isPasting && (
         <div className={`paste-banner ${isInvertedPaste ? 'invert' : 'normal'}`}>
           <span>

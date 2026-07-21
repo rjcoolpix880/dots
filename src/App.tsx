@@ -1,148 +1,203 @@
-import { useState, useRef } from 'react';
-import CanvasGrid from './CanvasGrid';
-import './App.css'; // if exists, but we'll put all styles in index.css
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import type { AppStep } from './components/HeaderNav';
+import { HeaderNav } from './components/HeaderNav';
+import { CharacterStep } from './components/CharacterStep';
+import { EquationStep } from './components/EquationStep';
+import { MainCanvasStep } from './components/MainCanvasStep';
+import type { CharacterBlock, EquationBlock, MainCanvasState, ProjectState } from './types/cad';
+import { createInitialProjectState, exportDotPatternJson, exportProjectJson, importProjectJson, loadProjectFromStorage, saveProjectToStorage } from './utils/storage';
+import { flattenMainCanvas } from './utils/blockUtils';
+import './App.css';
 
 export default function App() {
-  const [onDotSize, setOnDotSize] = useState(12);
-  const [offDotSize, setOffDotSize] = useState(4);
-  const [randomPercent, setRandomPercent] = useState(0);
-  const [randomSeed, setRandomSeed] = useState(1);
-  
-  const [showSettings, setShowSettings] = useState(true);
-  const [hasCopiedPattern, setHasCopiedPattern] = useState(false);
+  const [projectState, setProjectState] = useState<ProjectState>(() => loadProjectFromStorage());
+  const [activeStep, setActiveStep] = useState<AppStep>('step1_characters');
 
-  // Undo/Redo state & triggers
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
-  const [triggerUndo, setTriggerUndo] = useState(0);
-  const [triggerRedo, setTriggerRedo] = useState(0);
-  
-  // Triggers for CanvasGrid
-  const [triggerCopy, setTriggerCopy] = useState(0);
-  const [triggerPaste, setTriggerPaste] = useState(0);
-  const [triggerInvertPaste, setTriggerInvertPaste] = useState(0);
-  const [triggerClear, setTriggerClear] = useState(0);
-  const [triggerExport, setTriggerExport] = useState(0);
-  
-  const [importPayload, setImportPayload] = useState<{ dots: string[]; id: number } | null>(null);
-  
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleImportClick = () => {
+  // Auto-save project to localStorage on state changes
+  useEffect(() => {
+    saveProjectToStorage(projectState);
+  }, [projectState]);
+
+  // Fast Lookup Maps
+  const charactersMap = useMemo(() => {
+    const map = new Map<string, CharacterBlock>();
+    projectState.characters.forEach(c => map.set(c.id, c));
+    return map;
+  }, [projectState.characters]);
+
+  const equationsMap = useMemo(() => {
+    const map = new Map<string, EquationBlock>();
+    projectState.equations.forEach(eq => map.set(eq.id, eq));
+    return map;
+  }, [projectState.equations]);
+
+  // Total resolved ON dots on Main Canvas
+  const resolvedDots = useMemo(() => {
+    return flattenMainCanvas(projectState.mainCanvas, equationsMap, charactersMap);
+  }, [projectState.mainCanvas, equationsMap, charactersMap]);
+
+  // Character CRUD
+  const handleSaveCharacter = (char: CharacterBlock) => {
+    setProjectState(prev => {
+      const idx = prev.characters.findIndex(c => c.id === char.id);
+      let updatedChars: CharacterBlock[];
+      if (idx >= 0) {
+        updatedChars = [...prev.characters];
+        updatedChars[idx] = char;
+      } else {
+        updatedChars = [...prev.characters, char];
+      }
+      return { ...prev, characters: updatedChars };
+    });
+  };
+
+  const handleDeleteCharacter = (charId: string) => {
+    setProjectState(prev => ({
+      ...prev,
+      characters: prev.characters.filter(c => c.id !== charId)
+    }));
+  };
+
+  const handleDuplicateCharacter = (char: CharacterBlock) => {
+    const dup: CharacterBlock = {
+      ...char,
+      id: 'char_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      name: `${char.name}_copy`
+    };
+    handleSaveCharacter(dup);
+  };
+
+  // Equation CRUD
+  const handleSaveEquation = (eq: EquationBlock) => {
+    setProjectState(prev => {
+      const idx = prev.equations.findIndex(e => e.id === eq.id);
+      let updatedEqs: EquationBlock[];
+      if (idx >= 0) {
+        updatedEqs = [...prev.equations];
+        updatedEqs[idx] = eq;
+      } else {
+        updatedEqs = [...prev.equations, eq];
+      }
+      return { ...prev, equations: updatedEqs };
+    });
+  };
+
+  const handleDeleteEquation = (eqId: string) => {
+    setProjectState(prev => ({
+      ...prev,
+      equations: prev.equations.filter(e => e.id !== eqId)
+    }));
+  };
+
+  const handleDuplicateEquation = (eq: EquationBlock) => {
+    const dup: EquationBlock = {
+      ...eq,
+      id: 'eq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+      name: `${eq.name}_copy`
+    };
+    handleSaveEquation(dup);
+  };
+
+  // Main Canvas State Update
+  const handleUpdateMainCanvas = (newCanvasState: MainCanvasState) => {
+    setProjectState(prev => ({
+      ...prev,
+      mainCanvas: newCanvasState
+    }));
+  };
+
+  // Global Export / Import
+  const handleExportLaserJson = () => {
+    exportDotPatternJson(Array.from(resolvedDots));
+  };
+
+  const handleExportProjectJson = () => {
+    exportProjectJson(projectState);
+  };
+
+  const handleImportProjectClick = () => {
     if (fileInputRef.current) {
       fileInputRef.current.click();
     }
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const json = JSON.parse(event.target?.result as string);
-          if (Array.isArray(json)) {
-            setImportPayload({ dots: json, id: Date.now() });
-          } else {
-            alert("Invalid file format. Expected an array of dot keys.");
-          }
-        } catch (err) {
-          console.error("Invalid file format", err);
-          alert("Invalid file format. Please upload a valid JSON file exported from this app.");
-        }
-      };
-      reader.readAsText(file);
+      try {
+        const loadedState = await importProjectJson(file);
+        setProjectState(loadedState);
+        alert('CAD Project imported successfully!');
+      } catch (err) {
+        console.error('Import failed', err);
+        alert('Failed to import project file. Make sure it is a valid .dots.json file.');
+      }
     }
-    // reset input value so selecting the same file again triggers onChange
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleResetPresets = () => {
+    if (confirm('Reset to default preset characters and clear custom equations?')) {
+      setProjectState(createInitialProjectState());
+    }
   };
 
   return (
     <div className="app-container">
-      <CanvasGrid 
-        onDotSize={onDotSize} 
-        offDotSize={offDotSize}
-        randomPercent={randomPercent}
-        randomSeed={randomSeed}
-        onPatternCopied={setHasCopiedPattern}
-        triggerCopy={triggerCopy}
-        triggerPaste={triggerPaste}
-        triggerInvertPaste={triggerInvertPaste}
-        triggerUndo={triggerUndo}
-        triggerRedo={triggerRedo}
-        triggerClear={triggerClear}
-        triggerExport={triggerExport}
-        importPayload={importPayload}
-        onUndoRedoStateChange={(u, r) => { setCanUndo(u); setCanRedo(r); }}
+      {/* Top Header Navigation */}
+      <HeaderNav
+        activeStep={activeStep}
+        onSelectStep={setActiveStep}
+        projectState={projectState}
+        resolvedDotsCount={resolvedDots.size}
+        onExportLaserJson={handleExportLaserJson}
+        onExportProjectJson={handleExportProjectJson}
+        onImportProjectJson={handleImportProjectClick}
+        onResetPresets={handleResetPresets}
       />
-      
-      {/* Hidden file input */}
-      <input type="file" ref={fileInputRef} accept=".json" onChange={handleFileChange} className="hidden-input" />
-      
-      {/* UI Overlay */}
-      <div className={`settings-panel ${showSettings ? 'open' : 'closed'}`}>
-        <div className="panel-header" onClick={() => setShowSettings(!showSettings)}>
-          <h2>Settings & Tools</h2>
-          <button className="toggle-btn">{showSettings ? '▼' : '▲'}</button>
-        </div>
-        
-        {showSettings && (
-          <div className="panel-content">
-            <div className="setting-group">
-              <label>ON Dot Size: {onDotSize}px</label>
-              <input type="range" min="4" max="30" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} />
-            </div>
-            <div className="setting-group">
-              <label>OFF Dot Size: {offDotSize}px</label>
-              <input type="range" min="1" max="10" step="0.5" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} />
-            </div>
-            
-            <hr />
 
-            <div className="setting-group">
-              <label>Randomizer Overlay (Blue Noise): {randomPercent}%</label>
-              <input type="range" min="0" max="100" value={randomPercent} onChange={e => setRandomPercent(Number(e.target.value))} />
-            </div>
-            <div className="setting-group">
-              <label>Random Seed: {randomSeed}</label>
-              <input type="range" min="1" max="1000" value={randomSeed} onChange={e => setRandomSeed(Number(e.target.value))} />
-            </div>
-            
-            <hr />
+      {/* Hidden file input for CAD Project import */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept=".json,.dots.json"
+        onChange={handleFileChange}
+        className="hidden-input"
+      />
 
-            <div className="button-group">
-              <button className={`btn ${!canUndo ? 'disabled' : ''}`} disabled={!canUndo} onClick={() => setTriggerUndo(prev => prev + 1)}>Undo ↩</button>
-              <button className={`btn ${!canRedo ? 'disabled' : ''}`} disabled={!canRedo} onClick={() => setTriggerRedo(prev => prev + 1)}>Redo ↪</button>
-            </div>
-            
-            <div className="button-group">
-              <button className="btn" onClick={() => setTriggerCopy(prev => prev + 1)}>Copy</button>
-              <button className={`btn ${!hasCopiedPattern ? 'disabled' : ''}`} disabled={!hasCopiedPattern} onClick={() => setTriggerPaste(prev => prev + 1)}>Paste</button>
-              <button className={`btn outline ${!hasCopiedPattern ? 'disabled' : ''}`} disabled={!hasCopiedPattern} onClick={() => setTriggerInvertPaste(prev => prev + 1)}>Invert Paste (i)</button>
-            </div>
-            
-            <div className="button-group">
-              <button className="btn outline" onClick={() => setTriggerExport(prev => prev + 1)}>Export Pattern</button>
-              <button className="btn outline" onClick={handleImportClick}>Import Pattern</button>
-            </div>
-            
-            <button className="btn danger" onClick={() => { if(confirm('Clear entire grid?')) setTriggerClear(prev => prev + 1) }}>Clear Grid</button>
-            
-            <p className="help-text">
-              <strong>Shortcuts:</strong><br/>
-              - Left Click: Toggle Dot<br/>
-              - Drag: Box Select<br/>
-              - Shift + Drag / Click: Add to Selection<br/>
-              - Alt + Drag / Click: Remove from Selection<br/>
-              - Middle Drag / Right Drag: Pan<br/>
-              - Scroll: Zoom<br/>
-              - Ctrl+Z / Ctrl+Y: Undo & Redo<br/>
-              - Ctrl+C / Ctrl+V: Copy & Paste<br/>
-              - 'i' key: Invert Paste (Eraser Mode)
-            </p>
-          </div>
-        )}
-      </div>
+      {/* Step Views */}
+      {activeStep === 'step1_characters' && (
+        <CharacterStep
+          characters={projectState.characters}
+          onSaveCharacter={handleSaveCharacter}
+          onDeleteCharacter={handleDeleteCharacter}
+          onDuplicateCharacter={handleDuplicateCharacter}
+        />
+      )}
+
+      {activeStep === 'step2_equations' && (
+        <EquationStep
+          characters={projectState.characters}
+          equations={projectState.equations}
+          onSaveEquation={handleSaveEquation}
+          onDeleteEquation={handleDeleteEquation}
+          onDuplicateEquation={handleDuplicateEquation}
+        />
+      )}
+
+      {activeStep === 'step3_main' && (
+        <MainCanvasStep
+          characters={projectState.characters}
+          equations={projectState.equations}
+          mainCanvasState={projectState.mainCanvas}
+          onUpdateMainCanvas={handleUpdateMainCanvas}
+          onExportLaserJson={handleExportLaserJson}
+          onExportProjectJson={handleExportProjectJson}
+          onImportProjectJson={handleImportProjectClick}
+        />
+      )}
     </div>
   );
 }
