@@ -34,6 +34,15 @@ function mulberry32(a: number) {
   };
 }
 
+// Stable deterministic PRNG for a grid cell based on coordinates and a seed
+function getCellRng(col: number, row: number, seed: number): number {
+  const h = Math.imul(col, 374761393) ^ Math.imul(row, 668265263) ^ Math.imul(seed, 1023);
+  let t = (h + 0x6D2B79F5) | 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 const TILE_SIZE = 64;
 
 function generateBlueNoiseTile(seed: number): Float32Array {
@@ -156,6 +165,13 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   const [randomPercent, setRandomPercent] = useState<number>(0);
   const [randomSeed, setRandomSeed] = useState<number>(1); // Seed for random sizing
   const [packingSeed, setPackingSeed] = useState<number>(1); // Seed for letter packing
+
+  // Gradient Random Fade States
+  const [fadeEnabled, setFadeEnabled] = useState<boolean>(false);
+  const [fadeStart, setFadeStart] = useState<number>(20); // % from bottom
+  const [fadeEnd, setFadeEnd] = useState<number>(80); // % from bottom
+  const [fadeSmoothness, setFadeSmoothness] = useState<number>(30); // noise amplitude %
+  const [fadeSeed, setFadeSeed] = useState<number>(42);
   
   // Placed character states populated explicitly on button click
   const [packedCharacters, setPackedCharacters] = useState<PlacedCharacter[]>([]);
@@ -222,12 +238,58 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     return set;
   }, [packedCharacters]);
 
-  // Combined final ON dots (Original cropped + Packed)
+  // Combined final ON dots (Original cropped + Packed + Fade effect if enabled)
   const finalOnDots = useMemo(() => {
-    const set = new Set<string>(croppedOriginalDots);
-    packedDotsSet.forEach(key => set.add(key));
-    return set;
-  }, [croppedOriginalDots, packedDotsSet]);
+    const baselineSet = new Set<string>(croppedOriginalDots);
+    packedDotsSet.forEach(key => baselineSet.add(key));
+
+    if (!fadeEnabled || !bbox) {
+      return baselineSet;
+    }
+
+    const fadedSet = new Set<string>();
+    const heightInRows = bbox.maxRow - bbox.minRow;
+    const s = fadeStart / 100;
+    const e = fadeEnd / 100;
+    const smoothness = fadeSmoothness / 100;
+
+    for (let r = bbox.minRow; r <= bbox.maxRow; r++) {
+      const y_pct = heightInRows > 0 ? (r - bbox.minRow) / heightInRows : 0;
+      const dist = 1 - y_pct; // 1 at top, 0 at bottom
+
+      for (let c = bbox.minCol; c <= bbox.maxCol; c++) {
+        const key = getCellKey(c, r);
+        const originallyOn = baselineSet.has(key);
+
+        // Generate stable random value for this cell
+        const randVal = getCellRng(c, r, fadeSeed);
+
+        // Apply noise to distance
+        const noise = (randVal - 0.5) * smoothness;
+        const noisyDist = dist + noise;
+
+        // Calculate flip probability
+        let p = 0;
+        if (e > s) {
+          p = (noisyDist - s) / (e - s);
+        } else {
+          p = noisyDist >= s ? 1 : 0;
+        }
+        p = Math.max(0, Math.min(1, p));
+
+        // Use a second derived random value for flipping to avoid correlation with the noise
+        const randVal2 = getCellRng(c, r, fadeSeed + 5000);
+
+        const shouldFlip = randVal2 < p;
+        const isOn = shouldFlip ? !originallyOn : originallyOn;
+
+        if (isOn) {
+          fadedSet.add(key);
+        }
+      }
+    }
+    return fadedSet;
+  }, [croppedOriginalDots, packedDotsSet, fadeEnabled, fadeStart, fadeEnd, fadeSmoothness, fadeSeed, bbox]);
 
   const effectiveBufferDots = useMemo(() => {
     return packedCharacters.length > 0 ? packedBufferDots : initialBufferDots;
@@ -487,10 +549,10 @@ export const PackingStep: React.FC<PackingStepProps> = ({
       
       for (let c = startCol; c <= endCol; c++) {
         const key = getCellKey(c, r);
+        const isOn = finalOnDots.has(key);
         const isOriginalDot = croppedOriginalDots.has(key);
         const isPackedDot = packedDotsSet.has(key);
         const isBufferDot = effectiveBufferDots.has(key);
-        const isOn = isOriginalDot || isPackedDot;
 
         // Apply blue noise randomized sizing
         let sizeShift = 0;
@@ -517,6 +579,9 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             const minAllowed = Math.min(onDotSize, offDotSize);
             const maxAllowed = Math.max(onDotSize, offDotSize);
             renderSize = Math.max(minAllowed, Math.min(maxAllowed, renderSize));
+          } else {
+            // Flipped from OFF to ON
+            renderSize = Math.max(1, onDotSize - sizeShift);
           }
 
           if (debugMode) {
@@ -525,7 +590,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             } else if (isPackedDot) {
               ctx.fillStyle = '#ef4444'; // Red for packed characters
             } else {
-              ctx.fillStyle = '#000000';
+              ctx.fillStyle = '#3b82f6'; // Blue for flipped ON dots
             }
           } else {
             ctx.fillStyle = '#000000'; // All black in normal mode
@@ -536,12 +601,21 @@ export const PackingStep: React.FC<PackingStepProps> = ({
           ctx.fill();
         } else {
           // Off Dots / Spaces
-          const renderSize = Math.max(0.5, offDotSize + sizeShift);
+          let baseSize = offDotSize;
+          if (isPackedDot) {
+            baseSize = onDotSize - (packedDotSize - offDotSize);
+          }
+          const renderSize = Math.max(0.5, baseSize + sizeShift);
 
           if (debugMode && isBufferDot && inBbox) {
             ctx.fillStyle = '#d1d5db'; // Light Grey for spacing buffers in debug mode
             ctx.beginPath();
             ctx.arc(world.x, world.y, renderSize + 1, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (debugMode && isPackedDot) {
+            ctx.fillStyle = '#fca5a5'; // Light Red for flipped-to-OFF packed dots in debug mode
+            ctx.beginPath();
+            ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
             ctx.fill();
           } else {
             // Standard OFF dot - colored dark charcoal like Main Canvas to make blue noise visible
@@ -635,7 +709,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
       <aside className="step-palette packing-sidebar" style={{ width: '300px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #cbd5e1', padding: '20px', overflowY: 'auto', background: '#f8fafc' }}>
         <div style={{ marginBottom: '20px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>📦</span> Space Packing
+            Space Packing
           </h2>
           <p style={{ fontSize: '11px', color: '#64748b', margin: 0 }}>
             Fill white space in the bounding box with character blocks without touching.
@@ -644,6 +718,21 @@ export const PackingStep: React.FC<PackingStepProps> = ({
 
         {bbox && (
           <>
+            {/* Debug Mode Toggle */}
+            <div className="setting-group" style={{ marginBottom: '20px' }}>
+              <label className="ios-switch-container">
+                <span style={{ fontWeight: 600 }}>Debug Mode</span>
+                <span className="ios-switch">
+                  <input
+                    type="checkbox"
+                    checked={debugMode}
+                    onChange={e => setDebugMode(e.target.checked)}
+                  />
+                  <span className="ios-switch-slider"></span>
+                </span>
+              </label>
+            </div>
+
             {/* Quick Actions */}
             <div className="setting-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
               <button 
@@ -651,15 +740,18 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                 style={{ width: '100%', justifyContent: 'center', background: '#3b82f6' }} 
                 onClick={runPacking}
               >
-                {packedCharacters.length > 0 ? '🔄 Repack Space' : '🚀 Run Space Packing'}
+                {packedCharacters.length > 0 ? 'Repack Space' : 'Run Space Packing'}
               </button>
 
               <button 
-                className={`btn ${debugMode ? 'primary' : 'outline'}`} 
-                style={{ width: '100%', justifyContent: 'center', background: debugMode ? '#e2e8f0' : 'transparent', border: '1px solid #cbd5e1', color: '#0f172a' }} 
-                onClick={() => setDebugMode(!debugMode)}
+                className="btn outline" 
+                style={{ width: '100%', justifyContent: 'center', background: 'transparent', border: '1px solid #cbd5e1', color: '#dc2626' }} 
+                onClick={() => {
+                  setPackedCharacters([]);
+                  setPackedBufferDots(new Set());
+                }}
               >
-                {debugMode ? '🐛 Debug Mode: ON' : '🐛 Debug Mode: OFF'}
+                Clear Packed Letters
               </button>
             </div>
 
@@ -675,6 +767,12 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#ef4444' }}></div>
                   <span>Packed Letters (Random)</span>
                 </div>
+                {fadeEnabled && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3b82f6' }}></div>
+                    <span>Flipped ON Dots (Fade Effect)</span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
                   <span>Buffer Boundary (No Placement)</span>
@@ -685,9 +783,9 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             {/* Character Categories */}
             <div className="setting-group" style={{ marginBottom: '20px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, display: 'block', marginBottom: '8px', color: '#334155' }}>
-                🔤 Pack Character Set:
+                Pack Character Set:
               </label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {[
                   { id: 'letters_upper', label: 'Uppercase Letters' },
                   { id: 'letters_lower', label: 'Lowercase Letters' },
@@ -695,16 +793,118 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                   { id: 'numbers', label: 'Numbers' },
                   { id: 'operators', label: 'Math Operators' }
                 ].map(cat => (
-                  <label key={cat.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={selectedCategories.has(cat.id)}
-                      onChange={() => handleCategoryToggle(cat.id)}
-                    />
-                    {cat.label}
+                  <label key={cat.id} className="ios-switch-container">
+                    <span>{cat.label}</span>
+                    <span className="ios-switch">
+                      <input
+                        type="checkbox"
+                        checked={selectedCategories.has(cat.id)}
+                        onChange={() => handleCategoryToggle(cat.id)}
+                      />
+                      <span className="ios-switch-slider"></span>
+                    </span>
                   </label>
                 ))}
               </div>
+            </div>
+
+            {/* Text Packing Seed (moved up to packing area) */}
+            <div className="setting-group" style={{ marginBottom: '20px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                Text Packing Seed: {packingSeed}
+              </label>
+              <input 
+                type="range" 
+                min="1" 
+                max="1000" 
+                value={packingSeed} 
+                onChange={e => setPackingSeed(Number(e.target.value))} 
+                style={{ width: '100%' }} 
+              />
+            </div>
+
+            {/* Gradient Fade Controls */}
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
+
+            <div style={{ marginBottom: '20px' }}>
+              <h3 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px', color: '#1e293b' }}>
+                Gradient Fade Effect
+              </h3>
+              <label className="ios-switch-container" style={{ fontWeight: 600, marginBottom: '12px', color: '#0f172a' }}>
+                <span>Enable Random Fade</span>
+                <span className="ios-switch">
+                  <input
+                    type="checkbox"
+                    checked={fadeEnabled}
+                    onChange={e => setFadeEnabled(e.target.checked)}
+                  />
+                  <span className="ios-switch-slider"></span>
+                </span>
+              </label>
+
+              {fadeEnabled && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', paddingLeft: '4px' }}>
+                  <div style={{ fontSize: '10px', color: '#64748b', fontStyle: 'italic', marginBottom: '-4px' }}>
+                    * Position runs from 0% (bottom of panel) to 100% (top of panel).
+                  </div>
+
+                  <div className="setting-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                      Fade Start: {fadeStart}%
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={fadeStart}
+                      onChange={e => setFadeStart(Number(e.target.value))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <div className="setting-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                      Fade End: {fadeEnd}%
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={fadeEnd}
+                      onChange={e => setFadeEnd(Number(e.target.value))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <div className="setting-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                      Fade Smoothness: {fadeSmoothness}%
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={fadeSmoothness}
+                      onChange={e => setFadeSmoothness(Number(e.target.value))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+
+                  <div className="setting-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                      Fade Seed: {fadeSeed}
+                    </label>
+                    <input
+                      type="range"
+                      min="1"
+                      max="1000"
+                      value={fadeSeed}
+                      onChange={e => setFadeSeed(Number(e.target.value))}
+                      style={{ width: '100%' }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Rendering Controls */}
@@ -725,18 +925,16 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               <input type="range" min="4" max="30" value={packedDotSize} onChange={e => setPackedDotSize(Number(e.target.value))} style={{ width: '100%' }} />
             </div>
 
+            {/* Thin small line after packed dot size */}
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '14px 0' }} />
+
             <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Blue Noise Randomizer: {randomPercent}%</label>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise: {randomPercent}%</label>
               <input type="range" min="0" max="100" value={randomPercent} onChange={e => setRandomPercent(Number(e.target.value))} style={{ width: '100%' }} />
             </div>
 
             <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Text Packing Seed: {packingSeed}</label>
-              <input type="range" min="1" max="1000" value={packingSeed} onChange={e => setPackingSeed(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Size Random Seed: {randomSeed}</label>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise Seed: {randomSeed}</label>
               <input type="range" min="1" max="1000" value={randomSeed} onChange={e => setRandomSeed(Number(e.target.value))} style={{ width: '100%' }} />
             </div>
 
@@ -747,7 +945,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               style={{ width: '100%', justifyContent: 'center', padding: '10px 14px', background: '#15803d' }} 
               onClick={handleExportLaser}
             >
-              ⚡ Export Packed Laser JSON
+              Export Packed Laser JSON
             </button>
           </>
         )}
