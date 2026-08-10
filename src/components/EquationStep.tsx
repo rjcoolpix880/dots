@@ -331,8 +331,8 @@ export const EquationStep: React.FC<EquationStepProps> = ({
 
         <div className="canvas-wrapper">
           <CanvasGrid
-            onDotSize={12}
-            offDotSize={4}
+            onDotSize={24}
+            offDotSize={8}
             randomPercent={0}
             randomSeed={1}
             gridCols={200}

@@ -44,6 +44,30 @@ export interface MainCanvasState {
   manualDots: string[]; // Grid keys for manual dots placed directly on main canvas
 }
 
+export interface PlacedPackedCharacter {
+  characterId: string;
+  name: string;
+  origin: GridCell;
+  dots: string[]; // Absolute cell keys e.g. "205,165"
+}
+
+export interface PackingState {
+  onDotSize: number;
+  offDotSize: number;
+  packedDotSize: number;
+  randomPercent: number;
+  randomSeed: number;
+  packingSeed: number;
+  fadeEnabled: boolean;
+  fadeStart: number;
+  fadeEnd: number;
+  fadeSmoothness: number;
+  fadeSeed: number;
+  selectedCategories: CharacterCategory[];
+  packedCharacters?: PlacedPackedCharacter[];
+  packedBufferDots?: string[];
+}
+
 export interface ProjectState {
   version: string;
   characters: CharacterBlock[];
@@ -51,4 +75,8 @@ export interface ProjectState {
   mainCanvas: MainCanvasState;
   panelWidth?: number;
   panelHeight?: number;
+  unitSpacing?: number;
+  packingState?: PackingState;
 }
+
+

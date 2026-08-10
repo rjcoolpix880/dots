@@ -1,21 +1,16 @@
 import type { ProjectState } from '../types/cad';
 import { INITIAL_PRESET_CHARACTERS } from './presetData';
+import { DEFAULT_PROJECT_STATE } from './defaultProject';
 
-const STORAGE_KEY = 'aitools_dots_project_v1';
+const STORAGE_KEY = 'aitools_dots_project_v2';
 const CURRENT_VERSION = '1.0.0';
 
 export function createInitialProjectState(): ProjectState {
-  return {
-    version: CURRENT_VERSION,
-    characters: [...INITIAL_PRESET_CHARACTERS],
-    equations: [],
-    mainCanvas: {
-      equationInstances: [],
-      characterInstances: [],
-      manualDots: []
-    }
-  };
+  const state: ProjectState = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATE));
+  state.version = CURRENT_VERSION;
+  return state;
 }
+
 
 export function loadProjectFromStorage(): ProjectState {
   try {
@@ -38,6 +33,15 @@ export function loadProjectFromStorage(): ProjectState {
             parsed.characters.push(preset);
           }
         });
+        if (!parsed.equations) {
+          parsed.equations = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATE.equations));
+        }
+        if (!parsed.mainCanvas) {
+          parsed.mainCanvas = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATE.mainCanvas));
+        }
+        if (!parsed.packingState) {
+          parsed.packingState = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATE.packingState));
+        }
         return parsed;
       }
     }
@@ -66,8 +70,16 @@ export function exportProjectJson(state: ProjectState, filename = 'dots-equation
   URL.revokeObjectURL(url);
 }
 
-export function exportDotPatternJson(dots: string[], filename = 'hex-grid-pattern.json'): void {
-  const data = JSON.stringify(dots, null, 2);
+import { generateLaserRowMatrix } from './blockUtils';
+
+export function exportDotPatternJson(
+  dotsInput: string[] | Set<string> | Map<string, number> | Record<string, number>,
+  filename = 'hex-grid-pattern.json',
+  defaultOnSize = 24,
+  unitSpacing = 32
+): void {
+  const exportData = generateLaserRowMatrix(dotsInput, defaultOnSize, unitSpacing);
+  const data = JSON.stringify(exportData, null, 2);
   const blob = new Blob([data], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -76,6 +88,8 @@ export function exportDotPatternJson(dots: string[], filename = 'hex-grid-patter
   a.click();
   URL.revokeObjectURL(url);
 }
+
+
 
 export function importProjectJson(file: File): Promise<ProjectState> {
   return new Promise((resolve, reject) => {

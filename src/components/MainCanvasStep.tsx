@@ -13,7 +13,9 @@ interface MainCanvasStepProps {
   onImportProjectJson: () => void;
   panelWidth: number;
   panelHeight: number;
+  unitSpacing?: number;
   onUpdatePanelBounds: (width: number, height: number) => void;
+  onUpdateUnitSpacing?: (spacing: number) => void;
 }
 
 export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
@@ -23,7 +25,9 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   onUpdateMainCanvas,
   panelWidth,
   panelHeight,
-  onUpdatePanelBounds
+  unitSpacing = 32,
+  onUpdatePanelBounds,
+  onUpdateUnitSpacing
 }) => {
   // Fast Lookup Maps
   const charactersMap = useMemo(() => {
@@ -38,11 +42,12 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
     return map;
   }, [equations]);
 
-  // Dot display settings
-  const [onDotSize, setOnDotSize] = useState(12);
-  const [offDotSize, setOffDotSize] = useState(4);
+  // Dot display settings (Diameter in px)
+  const [onDotSize, setOnDotSize] = useState(24);
+  const [offDotSize, setOffDotSize] = useState(8);
   const [randomPercent, setRandomPercent] = useState(0);
   const [randomSeed, setRandomSeed] = useState(1);
+
 
   // Panel boundary settings (passed from props)
   const [showPanelOutline, setShowPanelOutline] = useState(true);
@@ -229,6 +234,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
             offDotSize={offDotSize}
             randomPercent={randomPercent}
             randomSeed={randomSeed}
+            unitSpacing={unitSpacing}
             panelBounds={{ width: panelWidth, height: panelHeight, visible: showPanelOutline }}
             stampBlockPattern={activeStampDots}
             onStampPlace={handleStampEquationAtOrigin}
@@ -260,7 +266,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
         {isSettingsOpen && (
           <div className="collapsible-content">
             <div className="setting-group panel-size-box">
-              <label>📐 Panel Dimensions (Grid Units):</label>
+              <label>📐 Panel Physical Dimensions (Uniform Units e.g. Inches):</label>
               <div className="input-row">
                 <div className="field-half">
                   <span>Width:</span>
@@ -272,6 +278,9 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
                     onChange={e => onUpdatePanelBounds(Math.max(1, Number(e.target.value)), panelHeight)}
                     className="number-input"
                   />
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                    {panelWidth} grid cols
+                  </div>
                 </div>
                 <div className="field-half">
                   <span>Height:</span>
@@ -283,8 +292,32 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
                     onChange={e => onUpdatePanelBounds(panelWidth, Math.max(1, Number(e.target.value)))}
                     className="number-input"
                   />
+                  <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                    {Math.round(panelHeight / (Math.sqrt(3) / 2))} hex rows
+                  </div>
                 </div>
               </div>
+
+              <div className="setting-group" style={{ marginTop: '12px', marginBottom: '0' }}>
+                <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>
+                  📏 Global Unit Spacing (Dot Pitch): {unitSpacing}px
+                </label>
+                <input
+                  type="number"
+                  min="5"
+                  max="100"
+                  value={unitSpacing}
+                  onChange={e => onUpdateUnitSpacing && onUpdateUnitSpacing(Math.max(1, Number(e.target.value)))}
+                  className="number-input"
+                  style={{ width: '100%' }}
+                />
+              </div>
+
+              <div style={{ fontSize: '11px', color: '#0369a1', background: '#f0f9ff', border: '1px solid #bae6fd', padding: '6px 8px', borderRadius: '6px', marginTop: '8px', lineHeight: '1.4' }}>
+                💡 <strong>Height Auto-Compensation:</strong> Height of {panelHeight} units automatically generates {Math.round(panelHeight / (Math.sqrt(3) / 2))} hex rows so dots cover the full physical height in 60° triangular spacing ($Y = \sin(60^\circ) \times X$).
+              </div>
+
+
               <label className="checkbox-label">
                 <input
                   type="checkbox"
@@ -304,14 +337,15 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
             </div>
 
             <div className="setting-group">
-              <label>ON Dot Size: {onDotSize}px</label>
-              <input type="range" min="4" max="30" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} />
+              <label>ON Dot Diameter: {onDotSize}px</label>
+              <input type="range" min="8" max="60" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} />
             </div>
 
             <div className="setting-group">
-              <label>OFF Dot Size: {offDotSize}px</label>
-              <input type="range" min="1" max="10" step="0.5" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} />
+              <label>OFF Dot Diameter: {offDotSize}px</label>
+              <input type="range" min="2" max="20" step="1" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} />
             </div>
+
 
             <div className="setting-group">
               <label>Blue Noise Randomizer: {randomPercent}%</label>

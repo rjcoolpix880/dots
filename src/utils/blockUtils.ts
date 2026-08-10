@@ -175,3 +175,94 @@ export const normalizeDotsToOrigin = (dots: string[]): { normalizedDots: string[
     height: bbox.height
   };
 };
+
+export interface LaserExportMatrix {
+  version: string;
+  spacingX: number;
+  spacingY: number;
+  minCol: number;
+  maxCol: number;
+  minRow: number;
+  maxRow: number;
+  rowCount: number;
+  colCount: number;
+  rows: number[][];
+}
+
+/**
+ * Converts dot coordinates and sizes into a 2D row-indexed matrix of hole sizes in pixels for CAD/Grasshopper import.
+ */
+export const generateLaserRowMatrix = (
+  dotsInput: string[] | Set<string> | Map<string, number> | Record<string, number>,
+  defaultOnSize: number = 24,
+  unitSpacing: number = 32
+): LaserExportMatrix => {
+  const sizeMap = new Map<string, number>();
+
+  if (dotsInput instanceof Map) {
+    dotsInput.forEach((val, key) => sizeMap.set(key, val));
+  } else if (Array.isArray(dotsInput) || dotsInput instanceof Set) {
+    dotsInput.forEach(key => sizeMap.set(key, defaultOnSize));
+  } else if (typeof dotsInput === 'object' && dotsInput !== null) {
+    Object.entries(dotsInput).forEach(([k, v]) => sizeMap.set(k, Number(v)));
+  }
+
+  const BASE_SPACING = Math.max(1, unitSpacing);
+  const SPACING_X = BASE_SPACING;
+  const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
+
+
+  if (sizeMap.size === 0) {
+    return {
+      version: '2.0',
+      spacingX: SPACING_X,
+      spacingY: SPACING_Y,
+      minCol: 0,
+      maxCol: 0,
+      minRow: 0,
+      maxRow: 0,
+      rowCount: 0,
+      colCount: 0,
+      rows: []
+    };
+  }
+
+  let minCol = Infinity, maxCol = -Infinity;
+  let minRow = Infinity, maxRow = -Infinity;
+
+  sizeMap.forEach((_, key) => {
+    const { col, row } = parseCellKey(key);
+    if (col < minCol) minCol = col;
+    if (col > maxCol) maxCol = col;
+    if (row < minRow) minRow = row;
+    if (row > maxRow) maxRow = row;
+  });
+
+  const rowCount = maxRow - minRow + 1;
+  const colCount = maxCol - minCol + 1;
+
+  const rows: number[][] = Array.from({ length: rowCount }, () => new Array(colCount).fill(0));
+
+  sizeMap.forEach((size, key) => {
+    const { col, row } = parseCellKey(key);
+    const rIdx = row - minRow;
+    const cIdx = col - minCol;
+    if (rIdx >= 0 && rIdx < rowCount && cIdx >= 0 && cIdx < colCount) {
+      rows[rIdx][cIdx] = size;
+    }
+  });
+
+  return {
+    version: '2.0',
+    spacingX: SPACING_X,
+    spacingY: SPACING_Y,
+    minCol,
+    maxCol,
+    minRow,
+    maxRow,
+    rowCount,
+    colCount,
+    rows
+  };
+};
+

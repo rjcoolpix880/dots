@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
 
 // --- Constants & Types ---
-const BASE_SPACING = 30; // base distance between dot centers horizontally
-const SPACING_X = BASE_SPACING;
-const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
+
 
 interface Point { x: number; y: number; }
 interface GridCell { col: number; row: number; }
@@ -23,6 +21,7 @@ interface CanvasGridProps {
   offDotSize: number;
   randomPercent: number;
   randomSeed: number;
+  unitSpacing?: number;
   onPatternCopied?: (hasPattern: boolean) => void;
   triggerCopy?: number;
   triggerPaste?: number;
@@ -144,6 +143,7 @@ export default function CanvasGrid({
   offDotSize,
   randomPercent,
   randomSeed,
+  unitSpacing = 32,
   onPatternCopied,
   triggerCopy,
   triggerPaste,
@@ -174,6 +174,10 @@ export default function CanvasGrid({
   onBlocksDelete,
   renderBlocksBlack = false
 }: CanvasGridProps) {
+  const BASE_SPACING = Math.max(1, unitSpacing);
+  const SPACING_X = BASE_SPACING;
+  const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const GRID_COLS = gridCols;
@@ -949,11 +953,16 @@ export default function CanvasGrid({
     if (panelBounds && panelBounds.visible) {
       const pWidth = panelBounds.width;
       const pHeight = panelBounds.height;
-      const startC = Math.max(0, Math.round((GRID_COLS - pWidth) / 2));
-      const startR = Math.max(0, Math.round((GRID_ROWS - pHeight) / 2));
+      const gridColsCount = Math.max(1, Math.round(pWidth));
+      const gridRowsCount = Math.max(1, Math.round(pHeight / (Math.sqrt(3) / 2)));
+
+      const startC = Math.max(0, Math.round((GRID_COLS - gridColsCount) / 2));
+      const startR = Math.max(0, Math.round((GRID_ROWS - gridRowsCount) / 2));
+      const endC = startC + gridColsCount - 1;
+      const endR = startR + gridRowsCount - 1;
 
       const topLeftWorld = getCellToWorld(startC, startR);
-      const botRightWorld = getCellToWorld(startC + pWidth, startR + pHeight);
+      const botRightWorld = getCellToWorld(endC, endR);
 
       ctx.strokeStyle = '#64748b';
       ctx.lineWidth = 2;
@@ -967,11 +976,12 @@ export default function CanvasGrid({
       ctx.font = '12px Inter, sans-serif';
       ctx.fillStyle = '#64748b';
       ctx.fillText(
-        `PANEL BOUNDS: ${pWidth} × ${pHeight} units`,
+        `PANEL BOUNDS: ${pWidth} × ${pHeight} units (${gridColsCount} cols × ${gridRowsCount} rows)`,
         topLeftWorld.x - SPACING_X / 2 + 6,
         topLeftWorld.y - SPACING_Y / 2 - 8
       );
     }
+
 
     // 1 & 2. Draw Grid Dots
     const threshold = randomPercent / 100;
@@ -1019,28 +1029,28 @@ export default function CanvasGrid({
           }
 
           ctx.beginPath();
-          ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
+          ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
           ctx.fill();
 
           if (isSelected) {
             ctx.strokeStyle = '#3b82f6';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(world.x, world.y, renderSize + 4, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, (renderSize / 2) + 4, 0, Math.PI * 2);
             ctx.stroke();
           }
         } else {
           const renderSize = Math.max(0.5, offDotSize + sizeShift);
           ctx.fillStyle = isSelected ? '#3b82f6' : '#1a1a1a';
           ctx.beginPath();
-          ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
+          ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
           ctx.fill();
 
           if (isSelected) {
             ctx.strokeStyle = '#3b82f6';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(world.x, world.y, renderSize + 4, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, (renderSize / 2) + 4, 0, Math.PI * 2);
             ctx.stroke();
           }
         }
@@ -1095,7 +1105,7 @@ export default function CanvasGrid({
         if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
           const world = getCellToWorld(shifted.col, shifted.row);
           ctx.beginPath();
-          ctx.arc(world.x, world.y, onDotSize, 0, Math.PI * 2);
+          ctx.arc(world.x, world.y, onDotSize / 2, 0, Math.PI * 2);
           ctx.fill();
         }
       });
@@ -1113,14 +1123,14 @@ export default function CanvasGrid({
           if (shifted.col >= 0 && shifted.col < GRID_COLS && shifted.row >= 0 && shifted.row < GRID_ROWS) {
             const world = getCellToWorld(shifted.col, shifted.row);
             ctx.beginPath();
-            ctx.arc(world.x, world.y, onDotSize, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, onDotSize / 2, 0, Math.PI * 2);
             ctx.fill();
 
             if (isPasting && isInvertedPaste) {
               ctx.strokeStyle = '#ffffff';
               ctx.lineWidth = 1.5;
               ctx.beginPath();
-              ctx.arc(world.x, world.y, Math.max(1, onDotSize - 3), 0, Math.PI * 2);
+              ctx.arc(world.x, world.y, Math.max(0.5, (onDotSize / 2) - 1.5), 0, Math.PI * 2);
               ctx.stroke();
             }
           }

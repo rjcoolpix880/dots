@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import type { AppStep } from './components/HeaderNav';
 import { HeaderNav } from './components/HeaderNav';
 import { CharacterStep } from './components/CharacterStep';
 import { EquationStep } from './components/EquationStep';
 import { MainCanvasStep } from './components/MainCanvasStep';
 import { PackingStep } from './components/PackingStep';
-import type { CharacterBlock, EquationBlock, MainCanvasState, ProjectState } from './types/cad';
+import type { CharacterBlock, EquationBlock, MainCanvasState, PackingState, ProjectState } from './types/cad';
 import { createInitialProjectState, exportDotPatternJson, exportProjectJson, importProjectJson, loadProjectFromStorage, saveProjectToStorage } from './utils/storage';
 import { flattenMainCanvas } from './utils/blockUtils';
 import './App.css';
@@ -15,6 +15,7 @@ export default function App() {
   const [activeStep, setActiveStep] = useState<AppStep>('step1_characters');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const packingExportRef = useRef<(() => void) | null>(null);
 
   // Auto-save project to localStorage on state changes
   useEffect(() => {
@@ -117,10 +118,31 @@ export default function App() {
     }));
   };
 
+  const handleUpdateUnitSpacing = (spacing: number) => {
+    setProjectState(prev => ({
+      ...prev,
+      unitSpacing: spacing
+    }));
+  };
+
+  const handleUpdatePackingState = useCallback((newPackingState: PackingState) => {
+    setProjectState(prev => ({
+      ...prev,
+      packingState: newPackingState
+    }));
+  }, []);
+
+  const registerPackingExportCallback = useCallback((cb: () => void) => {
+    packingExportRef.current = cb;
+  }, []);
 
   // Global Export / Import
   const handleExportLaserJson = () => {
-    exportDotPatternJson(Array.from(resolvedDots));
+    if (activeStep === 'step4_packing' && packingExportRef.current) {
+      packingExportRef.current();
+    } else {
+      exportDotPatternJson(Array.from(resolvedDots), 'hex-grid-pattern.json', 24, projectState.unitSpacing ?? 32);
+    }
   };
 
   const handleExportProjectJson = () => {
@@ -208,7 +230,9 @@ export default function App() {
           onImportProjectJson={handleImportProjectClick}
           panelWidth={projectState.panelWidth ?? 96}
           panelHeight={projectState.panelHeight ?? 280}
+          unitSpacing={projectState.unitSpacing ?? 32}
           onUpdatePanelBounds={handleUpdatePanelBounds}
+          onUpdateUnitSpacing={handleUpdateUnitSpacing}
         />
       )}
 
@@ -218,8 +242,16 @@ export default function App() {
           resolvedDots={resolvedDots}
           panelWidth={projectState.panelWidth ?? 96}
           panelHeight={projectState.panelHeight ?? 280}
+          unitSpacing={projectState.unitSpacing ?? 32}
+          onUpdateUnitSpacing={handleUpdateUnitSpacing}
+          packingState={projectState.packingState}
+          onUpdatePackingState={handleUpdatePackingState}
+          registerExportCallback={registerPackingExportCallback}
         />
       )}
+
     </div>
   );
 }
+
+

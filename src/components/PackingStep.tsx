@@ -1,12 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import type { CharacterBlock, GridCell } from '../types/cad';
+import type { CharacterBlock, CharacterCategory, GridCell, PackingState, PlacedPackedCharacter } from '../types/cad';
 import { getCellKey, parseCellKey, getShiftedCell, normalizeDotsToOrigin } from '../utils/blockUtils';
 import { exportDotPatternJson } from '../utils/storage';
-
-// --- Constants & Types ---
-const BASE_SPACING = 30; // base distance between dot centers horizontally
-const SPACING_X = BASE_SPACING;
-const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
 
 interface Point { x: number; y: number; }
 
@@ -22,7 +17,13 @@ interface PackingStepProps {
   resolvedDots: Set<string>;
   panelWidth: number;
   panelHeight: number;
+  unitSpacing?: number;
+  onUpdateUnitSpacing?: (spacing: number) => void;
+  packingState?: PackingState;
+  onUpdatePackingState?: (state: PackingState) => void;
+  registerExportCallback?: (cb: () => void) => void;
 }
+
 
 // --- Seeded PRNG & Blue Noise Generator ---
 function mulberry32(a: number) {
@@ -135,7 +136,7 @@ const getHexNeighbors = (col: number, row: number): GridCell[] => {
 };
 
 // Shuffle function using custom PRNG
-function shuffleArray<T>(array: T[], rng: () => number): void {
+function shuffleArray<T>(array: T[], rng: () => number) {
   for (let i = array.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     const temp = array[i];
@@ -148,57 +149,88 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   characters,
   resolvedDots,
   panelWidth,
-  panelHeight
+  panelHeight,
+  unitSpacing = 32,
+  onUpdateUnitSpacing,
+  packingState,
+  onUpdatePackingState,
+  registerExportCallback
 }) => {
+  const BASE_SPACING = Math.max(1, unitSpacing);
+  const SPACING_X = BASE_SPACING;
+  const SPACING_Y = BASE_SPACING * (Math.sqrt(3) / 2);
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
 
   // States
   const [debugMode, setDebugMode] = useState<boolean>(false);
-  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(
-    new Set(['letters_upper', 'letters_lower', 'greek', 'numbers'])
+  const [selectedCategories, setSelectedCategories] = useState<Set<CharacterCategory>>(
+    () => new Set(packingState?.selectedCategories ?? ['letters_upper', 'letters_lower', 'greek', 'numbers'])
   );
 
   // Replicated slider states
-  const [onDotSize, setOnDotSize] = useState<number>(12);
-  const [offDotSize, setOffDotSize] = useState<number>(4);
-  const [packedDotSize, setPackedDotSize] = useState<number>(12); // Size of packed letters
-  const [randomPercent, setRandomPercent] = useState<number>(0);
-  const [randomSeed, setRandomSeed] = useState<number>(1); // Seed for random sizing
-  const [packingSeed, setPackingSeed] = useState<number>(1); // Seed for letter packing
+  const [onDotSize, setOnDotSize] = useState<number>(packingState?.onDotSize ?? 24);
+  const [offDotSize, setOffDotSize] = useState<number>(packingState?.offDotSize ?? 8);
+  const [packedDotSize, setPackedDotSize] = useState<number>(packingState?.packedDotSize ?? 18); // Diameter of packed letters
+
+
+  const [randomPercent, setRandomPercent] = useState<number>(packingState?.randomPercent ?? 0);
+  const [randomSeed, setRandomSeed] = useState<number>(packingState?.randomSeed ?? 1); // Seed for random sizing
+  const [packingSeed, setPackingSeed] = useState<number>(packingState?.packingSeed ?? 1); // Seed for letter packing
 
   // Gradient Random Fade States
-  const [fadeEnabled, setFadeEnabled] = useState<boolean>(false);
-  const [fadeStart, setFadeStart] = useState<number>(20); // % from bottom
-  const [fadeEnd, setFadeEnd] = useState<number>(80); // % from bottom
-  const [fadeSmoothness, setFadeSmoothness] = useState<number>(30); // noise amplitude %
-  const [fadeSeed, setFadeSeed] = useState<number>(42);
+  const [fadeEnabled, setFadeEnabled] = useState<boolean>(packingState?.fadeEnabled ?? false);
+  const [fadeStart, setFadeStart] = useState<number>(packingState?.fadeStart ?? 20); // % from bottom
+  const [fadeEnd, setFadeEnd] = useState<number>(packingState?.fadeEnd ?? 80); // % from bottom
+  const [fadeSmoothness, setFadeSmoothness] = useState<number>(packingState?.fadeSmoothness ?? 30); // noise amplitude %
+  const [fadeSeed, setFadeSeed] = useState<number>(packingState?.fadeSeed ?? 42);
   
-  // Placed character states populated explicitly on button click
-  const [packedCharacters, setPackedCharacters] = useState<PlacedCharacter[]>([]);
-  const [packedBufferDots, setPackedBufferDots] = useState<Set<string>>(new Set());
+  // Placed character states populated explicitly on button click or loaded from packingState
+  const [packedCharacters, setPackedCharacters] = useState<PlacedCharacter[]>(() => {
+    if (packingState?.packedCharacters && packingState.packedCharacters.length > 0) {
+      return packingState.packedCharacters.map((p: PlacedPackedCharacter) => ({
+        characterId: p.characterId,
+        name: p.name,
+        origin: p.origin,
+        dots: new Set(p.dots)
+      }));
+    }
+    return [];
+  });
+  const [packedBufferDots, setPackedBufferDots] = useState<Set<string>>(() => {
+    return new Set(packingState?.packedBufferDots ?? []);
+  });
+
 
   // Canvas Pan & Zoom
   const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
   const isPanning = useRef(false);
   const lastMouse = useRef<Point>({ x: 0, y: 0 });
 
-  // Calculate the bounding box based strictly on the panel boundaries (the grey outline box)
+  // Calculate the bounding box based strictly on physical panel dimensions (Width x Height in uniform units)
   const bbox = useMemo(() => {
     const GRID_COLS = 500;
     const GRID_ROWS = 500;
-    const minCol = Math.max(0, Math.round((GRID_COLS - panelWidth) / 2));
-    const maxCol = minCol + panelWidth - 1;
-    const minRow = Math.max(0, Math.round((GRID_ROWS - panelHeight) / 2));
-    const maxRow = minRow + panelHeight - 1;
+    const gridColsCount = Math.max(1, Math.round(panelWidth));
+    const gridRowsCount = Math.max(1, Math.round(panelHeight / (Math.sqrt(3) / 2)));
+
+    const minCol = Math.max(0, Math.round((GRID_COLS - gridColsCount) / 2));
+    const maxCol = minCol + gridColsCount - 1;
+    const minRow = Math.max(0, Math.round((GRID_ROWS - gridRowsCount) / 2));
+    const maxRow = minRow + gridRowsCount - 1;
     return {
       minCol,
       maxCol,
       minRow,
       maxRow,
       width: panelWidth,
-      height: panelHeight
+      height: panelHeight,
+      gridColsCount,
+      gridRowsCount
     };
   }, [panelWidth, panelHeight]);
+
 
   // Extract original canvas dots inside panel boundaries
   const croppedOriginalDots = useMemo(() => {
@@ -597,7 +629,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
           }
 
           ctx.beginPath();
-          ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
+          ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
           ctx.fill();
         } else {
           // Off Dots / Spaces
@@ -610,21 +642,22 @@ export const PackingStep: React.FC<PackingStepProps> = ({
           if (debugMode && isBufferDot && inBbox) {
             ctx.fillStyle = '#d1d5db'; // Light Grey for spacing buffers in debug mode
             ctx.beginPath();
-            ctx.arc(world.x, world.y, renderSize + 1, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, (renderSize / 2) + 1, 0, Math.PI * 2);
             ctx.fill();
           } else if (debugMode && isPackedDot) {
             ctx.fillStyle = '#fca5a5'; // Light Red for flipped-to-OFF packed dots in debug mode
             ctx.beginPath();
-            ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
             ctx.fill();
           } else {
             // Standard OFF dot - colored dark charcoal like Main Canvas to make blue noise visible
             ctx.fillStyle = '#1a1a1a';
             ctx.beginPath();
-            ctx.arc(world.x, world.y, renderSize, 0, Math.PI * 2);
+            ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
             ctx.fill();
           }
         }
+
       }
     }
 
@@ -664,7 +697,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     randomPercent, blueNoiseTile, bbox
   ]);
 
-  const handleCategoryToggle = (category: string) => {
+  const handleCategoryToggle = (category: CharacterCategory) => {
     setSelectedCategories(prev => {
       const next = new Set(prev);
       if (next.has(category)) {
@@ -677,16 +710,117 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   };
 
   const handleExportLaser = () => {
-    if (finalOnDots.size === 0) return;
-    exportDotPatternJson(Array.from(finalOnDots), 'packed-hex-grid-pattern.json');
+    if (!bbox) return;
+
+    const dotSizesMap = new Map<string, number>();
+    const threshold = randomPercent / 100;
+    const maxShift = Math.max(0, (onDotSize - offDotSize) / 2);
+
+    for (let r = bbox.minRow; r <= bbox.maxRow; r++) {
+      const tileR = ((r % TILE_SIZE) + TILE_SIZE) % TILE_SIZE;
+
+      for (let c = bbox.minCol; c <= bbox.maxCol; c++) {
+        const key = getCellKey(c, r);
+        const isOn = finalOnDots.has(key);
+        const isOriginalDot = croppedOriginalDots.has(key);
+        const isPackedDot = packedDotsSet.has(key);
+
+        let sizeShift = 0;
+        if (threshold > 0) {
+          const tileC = ((c % TILE_SIZE) + TILE_SIZE) % TILE_SIZE;
+          const bnVal = blueNoiseTile[tileR * TILE_SIZE + tileC];
+          if (bnVal < threshold) {
+            const v = bnVal / threshold;
+            sizeShift = v * maxShift;
+          }
+        }
+
+        let renderSize = 0;
+        if (isOn) {
+          if (isOriginalDot) {
+            renderSize = Math.max(1, onDotSize - sizeShift);
+          } else if (isPackedDot) {
+            renderSize = packedDotSize - sizeShift;
+            const minAllowed = Math.min(onDotSize, offDotSize);
+            const maxAllowed = Math.max(onDotSize, offDotSize);
+            renderSize = Math.max(minAllowed, Math.min(maxAllowed, renderSize));
+          } else {
+            renderSize = Math.max(1, onDotSize - sizeShift);
+          }
+        } else {
+          // Off Dots / Spaces
+          let baseSize = offDotSize;
+          if (isPackedDot) {
+            baseSize = onDotSize - (packedDotSize - offDotSize);
+          }
+          renderSize = Math.max(0.5, baseSize + sizeShift);
+        }
+
+        dotSizesMap.set(key, Number(renderSize.toFixed(2)));
+      }
+    }
+
+    exportDotPatternJson(dotSizesMap, 'packed-hex-grid-pattern.json', onDotSize, BASE_SPACING);
   };
+
+
+  // Sync packing state changes up to App projectState
+  useEffect(() => {
+    if (onUpdatePackingState) {
+      onUpdatePackingState({
+        onDotSize,
+        offDotSize,
+        packedDotSize,
+        randomPercent,
+        randomSeed,
+        packingSeed,
+        fadeEnabled,
+        fadeStart,
+        fadeEnd,
+        fadeSmoothness,
+        fadeSeed,
+        selectedCategories: Array.from(selectedCategories),
+        packedCharacters: packedCharacters.map(p => ({
+          characterId: p.characterId,
+          name: p.name,
+          origin: p.origin,
+          dots: Array.from(p.dots)
+        })),
+        packedBufferDots: Array.from(packedBufferDots)
+      });
+    }
+  }, [
+    onDotSize,
+    offDotSize,
+    packedDotSize,
+    randomPercent,
+    randomSeed,
+    packingSeed,
+    fadeEnabled,
+    fadeStart,
+    fadeEnd,
+    fadeSmoothness,
+    fadeSeed,
+    selectedCategories,
+    packedCharacters,
+    packedBufferDots
+  ]);
+
+  // Register export callback so top HeaderNav export button works on Step 4
+  useEffect(() => {
+    if (registerExportCallback) {
+      registerExportCallback(handleExportLaser);
+    }
+  }, [registerExportCallback, handleExportLaser]);
+
+
 
   return (
     <div className="step-container packing-step">
       <main className="step-workspace packing-canvas-wrapper" style={{ position: 'relative', flex: 1, height: '100%' }}>
         <div className="editor-toolbar" style={{ position: 'absolute', top: '10px', left: '10px', right: '10px', zIndex: 10, background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(8px)', borderRadius: '12px', padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
           <div className="toolbar-stats" style={{ display: 'flex', gap: '20px', fontSize: '13px' }}>
-            <span>Crop Boundary: <strong>{bbox.width} × {bbox.height}</strong></span>
+            <span>Crop Boundary: <strong>{bbox.width} × {bbox.height} units ({bbox.gridColsCount} cols × {bbox.gridRowsCount} rows)</strong></span>
             <span>Original Dots: <strong style={{ color: '#15803d' }}>{croppedOriginalDots.size}</strong></span>
             <span>Packed Characters: <strong style={{ color: '#ef4444' }}>{packedCharacters.length}</strong></span>
             <span>Total Dots: <strong>{finalOnDots.size}</strong></span>
@@ -786,13 +920,13 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                 Pack Character Set:
               </label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {[
+                {([
                   { id: 'letters_upper', label: 'Uppercase Letters' },
                   { id: 'letters_lower', label: 'Lowercase Letters' },
                   { id: 'greek', label: 'Greek Symbols' },
                   { id: 'numbers', label: 'Numbers' },
                   { id: 'operators', label: 'Math Operators' }
-                ].map(cat => (
+                ] as { id: CharacterCategory; label: string }[]).map(cat => (
                   <label key={cat.id} className="ios-switch-container">
                     <span>{cat.label}</span>
                     <span className="ios-switch">
@@ -911,19 +1045,33 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
 
             <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>ON Dot Size: {onDotSize}px</label>
-              <input type="range" min="4" max="30" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>📏 Global Unit Spacing (Dot Pitch): {BASE_SPACING}px</label>
+              <input
+                type="number"
+                min="5"
+                max="100"
+                value={BASE_SPACING}
+                onChange={e => onUpdateUnitSpacing && onUpdateUnitSpacing(Math.max(1, Number(e.target.value)))}
+                style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+              />
             </div>
 
             <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>OFF Dot Size: {offDotSize}px</label>
-              <input type="range" min="1" max="10" step="0.5" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>ON Dot Diameter: {onDotSize}px</label>
+              <input type="range" min="8" max="60" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>OFF Dot Diameter: {offDotSize}px</label>
+              <input type="range" min="2" max="20" step="1" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} style={{ width: '100%' }} />
             </div>
 
             <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Packed Dot Size: {packedDotSize}px</label>
-              <input type="range" min="4" max="30" value={packedDotSize} onChange={e => setPackedDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Packed Dot Diameter: {packedDotSize}px</label>
+              <input type="range" min="8" max="60" value={packedDotSize} onChange={e => setPackedDotSize(Number(e.target.value))} style={{ width: '100%' }} />
             </div>
+
 
             {/* Thin small line after packed dot size */}
             <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '14px 0' }} />
