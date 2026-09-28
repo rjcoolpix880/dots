@@ -5087,7 +5087,7 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
     "randomPercent": 12,
     "randomSeed": 1,
     "packingSeed": 1,
-    "fadeEnabled": true,
+    "fadeEnabled": false,
     "fadeStart": 30,
     "fadeEnd": 68,
     "fadeSmoothness": 30,

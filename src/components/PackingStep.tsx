@@ -145,6 +145,17 @@ function shuffleArray<T>(array: T[], rng: () => number) {
   }
 }
 
+const SectionHeader: React.FC<{ title: string; description: string }> = ({ title, description }) => (
+  <div style={{ marginBottom: '20px' }}>
+    <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      {title}
+    </h2>
+    <p style={{ fontSize: '11px', color: '#64748b', margin: 0 }}>
+      {description}
+    </p>
+  </div>
+);
+
 export const PackingStep: React.FC<PackingStepProps> = ({
   characters,
   resolvedDots,
@@ -841,31 +852,62 @@ export const PackingStep: React.FC<PackingStepProps> = ({
       </main>
 
       <aside className="step-palette packing-sidebar" style={{ width: '300px', display: 'flex', flexDirection: 'column', borderLeft: '1px solid #cbd5e1', padding: '20px', overflowY: 'auto', background: '#f8fafc' }}>
-        <div style={{ marginBottom: '20px' }}>
-          <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            Space Packing
-          </h2>
-          <p style={{ fontSize: '11px', color: '#64748b', margin: 0 }}>
-            Fill white space in the bounding box with character blocks without touching.
-          </p>
-        </div>
+        {!bbox && (
+          <SectionHeader title="Space Packing" description="Fill white space in the bounding box with character blocks without touching." />
+        )}
 
         {bbox && (
           <>
-            {/* Debug Mode Toggle */}
-            <div className="setting-group" style={{ marginBottom: '20px' }}>
-              <label className="ios-switch-container">
-                <span style={{ fontWeight: 600 }}>Debug Mode</span>
-                <span className="ios-switch">
-                  <input
-                    type="checkbox"
-                    checked={debugMode}
-                    onChange={e => setDebugMode(e.target.checked)}
-                  />
-                  <span className="ios-switch-slider"></span>
-                </span>
-              </label>
+            {/* Dot Sizes */}
+            <SectionHeader title="Dot Sizes" description="Set the dot pitch and the ON, OFF, and packed dot diameters." />
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>📏 Global Unit Spacing (Dot Pitch): {BASE_SPACING}px</label>
+              <input
+                type="number"
+                min="5"
+                max="100"
+                value={BASE_SPACING}
+                onChange={e => onUpdateUnitSpacing && onUpdateUnitSpacing(Math.max(1, Number(e.target.value)))}
+                style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+              />
             </div>
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>ON Dot Diameter: {onDotSize}px</label>
+              <input type="range" min="8" max="60" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>OFF Dot Diameter: {offDotSize}px</label>
+              <input type="range" min="2" max="20" step="1" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Packed Dot Diameter: {packedDotSize}px</label>
+              <input type="range" min="8" max="60" value={packedDotSize} onChange={e => setPackedDotSize(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
+
+            {/* Random Sizing */}
+            <SectionHeader title="Random" description="Randomly vary dot sizes using a blue-noise pattern." />
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise: {randomPercent}%</label>
+              <input type="range" min="0" max="100" value={randomPercent} onChange={e => setRandomPercent(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise Seed: {randomSeed}</label>
+              <input type="range" min="1" max="1000" value={randomSeed} onChange={e => setRandomSeed(Number(e.target.value))} style={{ width: '100%' }} />
+            </div>
+
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
+
+            {/* Space Packing */}
+            <SectionHeader title="Space Packing" description="Fill white space in the bounding box with character blocks without touching." />
 
             {/* Quick Actions */}
             <div className="setting-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '20px' }}>
@@ -888,31 +930,6 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                 Clear Packed Letters
               </button>
             </div>
-
-            {/* Legend for Debug Mode */}
-            {debugMode && (
-              <div style={{ background: '#f1f5f9', borderRadius: '8px', padding: '12px', marginBottom: '20px', fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <span style={{ fontWeight: 600, color: '#334155' }}>Color Legend:</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#15803d' }}></div>
-                  <span>Original Dots (Equation Blocks)</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#ef4444' }}></div>
-                  <span>Packed Letters (Random)</span>
-                </div>
-                {fadeEnabled && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3b82f6' }}></div>
-                    <span>Flipped ON Dots (Fade Effect)</span>
-                  </div>
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
-                  <span>Buffer Boundary (No Placement)</span>
-                </div>
-              </div>
-            )}
 
             {/* Character Categories */}
             <div className="setting-group" style={{ marginBottom: '20px' }}>
@@ -957,13 +974,12 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               />
             </div>
 
-            {/* Gradient Fade Controls */}
             <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
 
+            {/* Gradient Fade Controls */}
+            <SectionHeader title="Gradient Fade" description="Randomly flip dots ON along a vertical gradient." />
+
             <div style={{ marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '14px', fontWeight: 700, margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px', color: '#1e293b' }}>
-                Gradient Fade Effect
-              </h3>
               <label className="ios-switch-container" style={{ fontWeight: 600, marginBottom: '12px', color: '#0f172a' }}>
                 <span>Enable Random Fade</span>
                 <span className="ios-switch">
@@ -1041,51 +1057,6 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               )}
             </div>
 
-            {/* Rendering Controls */}
-            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>📏 Global Unit Spacing (Dot Pitch): {BASE_SPACING}px</label>
-              <input
-                type="number"
-                min="5"
-                max="100"
-                value={BASE_SPACING}
-                onChange={e => onUpdateUnitSpacing && onUpdateUnitSpacing(Math.max(1, Number(e.target.value)))}
-                style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-              />
-            </div>
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>ON Dot Diameter: {onDotSize}px</label>
-              <input type="range" min="8" max="60" value={onDotSize} onChange={e => setOnDotSize(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>OFF Dot Diameter: {offDotSize}px</label>
-              <input type="range" min="2" max="20" step="1" value={offDotSize} onChange={e => setOffDotSize(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Packed Dot Diameter: {packedDotSize}px</label>
-              <input type="range" min="8" max="60" value={packedDotSize} onChange={e => setPackedDotSize(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
-
-            {/* Thin small line after packed dot size */}
-            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '14px 0' }} />
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise: {randomPercent}%</label>
-              <input type="range" min="0" max="100" value={randomPercent} onChange={e => setRandomPercent(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
-            <div className="setting-group" style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px' }}>Random Noise Seed: {randomSeed}</label>
-              <input type="range" min="1" max="1000" value={randomSeed} onChange={e => setRandomSeed(Number(e.target.value))} style={{ width: '100%' }} />
-            </div>
-
             <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
 
             <button 
@@ -1095,6 +1066,48 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             >
               Export Packed Laser JSON
             </button>
+
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
+
+            {/* Debug Mode Toggle */}
+            <div className="setting-group" style={{ marginBottom: '20px' }}>
+              <label className="ios-switch-container">
+                <span style={{ fontWeight: 600 }}>Debug Mode</span>
+                <span className="ios-switch">
+                  <input
+                    type="checkbox"
+                    checked={debugMode}
+                    onChange={e => setDebugMode(e.target.checked)}
+                  />
+                  <span className="ios-switch-slider"></span>
+                </span>
+              </label>
+            </div>
+
+            {/* Legend for Debug Mode */}
+            {debugMode && (
+              <div style={{ background: '#f1f5f9', borderRadius: '8px', padding: '12px', marginBottom: '20px', fontSize: '11px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontWeight: 600, color: '#334155' }}>Color Legend:</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#15803d' }}></div>
+                  <span>Original Dots (Equation Blocks)</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#ef4444' }}></div>
+                  <span>Packed Letters (Random)</span>
+                </div>
+                {fadeEnabled && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#3b82f6' }}></div>
+                    <span>Flipped ON Dots (Fade Effect)</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
+                  <span>Buffer Boundary (No Placement)</span>
+                </div>
+              </div>
+            )}
           </>
         )}
       </aside>
