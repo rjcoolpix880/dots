@@ -6309,6 +6309,484 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
       ],
       "width": 50,
       "height": 25
+    },
+    {
+      "id": "eq_1796152778367",
+      "name": "Compton Scattering",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796152795464_puyt",
+          "characterId": "greek_lambda_med",
+          "origin": {
+            "col": 89,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152798199_d347",
+          "characterId": "greek_lambda_med",
+          "origin": {
+            "col": 100,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152804871_0k2h",
+          "characterId": "sym_minus_med",
+          "origin": {
+            "col": 98,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152810111_mw8o",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 109,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152816655_2nra",
+          "characterId": "char_h_med",
+          "origin": {
+            "col": 123,
+            "row": 95
+          }
+        },
+        {
+          "instanceId": "inst_1796152826584_me6y",
+          "characterId": "char_m_med",
+          "origin": {
+            "col": 115,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796152832881_dldz",
+          "characterId": "char_e_sm",
+          "origin": {
+            "col": 118,
+            "row": 105
+          }
+        },
+        {
+          "instanceId": "inst_1796152840120_vwjc",
+          "characterId": "char_c_med",
+          "origin": {
+            "col": 125,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796152843991_6dyu",
+          "characterId": "num_1_med",
+          "origin": {
+            "col": 136,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152849128_uzjx",
+          "characterId": "sym_minus_med",
+          "origin": {
+            "col": 141,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152854624_46fb",
+          "characterId": "char_c_med",
+          "origin": {
+            "col": 147,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152865272_x4xy",
+          "characterId": "char_o_med",
+          "origin": {
+            "col": 153,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152868079_rn0t",
+          "characterId": "char_s_med",
+          "origin": {
+            "col": 159,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796152879657_61cn",
+          "characterId": "greek_theta_med",
+          "origin": {
+            "col": 165,
+            "row": 100
+          }
+        }
+      ],
+      "manualDots": [
+        "128,102",
+        "127,101",
+        "127,100",
+        "127,99",
+        "128,98",
+        "128,97",
+        "129,96",
+        "129,95",
+        "130,93",
+        "130,94",
+        "131,92",
+        "132,92",
+        "133,92",
+        "162,102",
+        "163,102",
+        "164,100",
+        "163,101",
+        "161,102",
+        "164,99",
+        "165,98",
+        "166,96",
+        "166,95",
+        "167,94",
+        "166,92",
+        "166,93",
+        "165,97",
+        "125,97",
+        "123,97",
+        "122,97",
+        "121,97",
+        "124,97",
+        "120,97",
+        "118,97",
+        "115,97",
+        "112,97",
+        "111,97",
+        "113,97",
+        "114,97",
+        "119,97",
+        "117,97",
+        "116,97",
+        "90,93",
+        "91,92",
+        "91,91"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796152991386",
+      "name": "Four-Momentum Transfer",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796153011603_g9fx",
+          "characterId": "char_Q_med",
+          "origin": {
+            "col": 88,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153016323_anxr",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 94,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153023579_u9r6",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 99,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153031627_4ou0",
+          "characterId": "num_4_med",
+          "origin": {
+            "col": 105,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153038083_5wc7",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 111,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153040260_r6kt",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 117,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153052268_t9i6",
+          "characterId": "char_s_med",
+          "origin": {
+            "col": 125,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153057323_enz9",
+          "characterId": "char_i_med",
+          "origin": {
+            "col": 130,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153063292_5nds",
+          "characterId": "char_n_med",
+          "origin": {
+            "col": 135,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153074108_2gx9",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 140,
+            "row": 97
+          }
+        },
+        {
+          "instanceId": "inst_1796153089067_xsk2",
+          "characterId": "greek_theta_med",
+          "origin": {
+            "col": 149,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153094156_ezhi",
+          "characterId": "num_2_med",
+          "origin": {
+            "col": 144,
+            "row": 106
+          }
+        }
+      ],
+      "manualDots": [
+        "119,94",
+        "119,93",
+        "120,92",
+        "142,98",
+        "143,98",
+        "144,98",
+        "145,98",
+        "141,98"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796153161933",
+      "name": "Form Factor",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796153172252_fb5l",
+          "characterId": "char_F_med",
+          "origin": {
+            "col": 86,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153179837_cepq",
+          "characterId": "char_q_med",
+          "origin": {
+            "col": 94,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153184149_fj7q",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 102,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153194405_hpdi",
+          "characterId": "char_p_med",
+          "origin": {
+            "col": 112,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153202293_supu",
+          "characterId": "char_r_med",
+          "origin": {
+            "col": 120,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153207565_o7g5",
+          "characterId": "char_e_med",
+          "origin": {
+            "col": 127,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153214926_oqjc",
+          "characterId": "char_i_sm",
+          "origin": {
+            "col": 133,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153219397_o605",
+          "characterId": "char_q_sm",
+          "origin": {
+            "col": 136,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153226797_6dxt",
+          "characterId": "char_r_sm",
+          "origin": {
+            "col": 143,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153236837_8n1c",
+          "characterId": "char_d_med",
+          "origin": {
+            "col": 147,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796153241966_wmy6",
+          "characterId": "num_3_sm",
+          "origin": {
+            "col": 153,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796153251998_81x7",
+          "characterId": "char_r_med",
+          "origin": {
+            "col": 158,
+            "row": 100
+          }
+        }
+      ],
+      "manualDots": [
+        "120,96",
+        "119,97",
+        "119,98",
+        "119,95",
+        "119,94",
+        "116,94",
+        "115,94",
+        "114,94",
+        "113,95",
+        "113,96",
+        "112,97",
+        "111,99",
+        "112,98",
+        "111,100",
+        "111,101",
+        "112,102",
+        "115,102",
+        "116,102",
+        "117,102",
+        "117,101",
+        "118,100",
+        "118,99",
+        "106,91",
+        "106,92",
+        "105,93",
+        "105,94",
+        "104,96",
+        "104,95",
+        "103,97",
+        "103,98",
+        "102,100",
+        "101,101",
+        "102,99",
+        "101,102",
+        "100,103",
+        "100,104",
+        "99,105",
+        "97,105",
+        "107,90",
+        "109,90",
+        "107,89",
+        "108,89",
+        "109,89",
+        "97,106",
+        "98,106",
+        "99,106",
+        "94,94",
+        "94,95",
+        "95,96",
+        "89,94",
+        "88,94",
+        "90,94",
+        "87,95",
+        "87,96",
+        "86,97",
+        "86,98",
+        "85,99",
+        "85,100",
+        "84,101",
+        "89,104",
+        "90,104",
+        "91,104",
+        "91,103",
+        "93,100",
+        "92,101",
+        "93,99",
+        "92,102",
+        "94,97",
+        "94,98",
+        "85,104",
+        "84,103",
+        "84,102",
+        "137,94",
+        "134,94",
+        "133,95",
+        "132,97",
+        "132,98",
+        "140,94",
+        "139,95",
+        "139,96",
+        "91,97",
+        "91,98",
+        "90,99",
+        "89,101",
+        "89,102",
+        "115,97",
+        "115,98",
+        "114,99",
+        "114,100"
+      ],
+      "width": 50,
+      "height": 25
     }
   ],
   "mainCanvas": {
