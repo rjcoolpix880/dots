@@ -6,7 +6,8 @@ const STORAGE_KEY = 'aitools_dots_project_v2';
 const CURRENT_VERSION = '1.0.0';
 
 export function createInitialProjectState(): ProjectState {
-  const state: ProjectState = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATE));
+  const embedded = (window as unknown as { __EMBEDDED_PROJECT_DATA__?: ProjectState }).__EMBEDDED_PROJECT_DATA__;
+  const state: ProjectState = JSON.parse(JSON.stringify(embedded ?? DEFAULT_PROJECT_STATE));
   state.version = CURRENT_VERSION;
   return state;
 }
