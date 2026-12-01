@@ -596,11 +596,7 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "3,10",
         "4,10",
         "5,10",
-        "6,10",
-        "6,5",
-        "6,6",
-        "5,8",
-        "4,9"
+        "6,10"
       ],
       "width": 7,
       "height": 7
@@ -834,12 +830,15 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "8,7",
         "6,8",
         "9,8",
-        "6,9",
-        "7,9",
-        "5,10",
-        "8,10"
+        "6,10",
+        "7,10",
+        "5,9",
+        "8,9",
+        "10,7",
+        "9,10",
+        "6,7"
       ],
-      "width": 5,
+      "width": 6,
       "height": 4
     },
     {
@@ -1493,7 +1492,6 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "5,6",
         "9,6",
         "4,7",
-        "5,7",
         "6,7",
         "7,7",
         "4,8",
@@ -1501,12 +1499,8 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "3,9",
         "7,9",
         "3,10",
-        "6,5",
-        "6,6",
-        "5,8",
-        "4,9",
-        "4,10",
-        "7,10"
+        "7,10",
+        "5,7"
       ],
       "width": 7,
       "height": 7
@@ -1673,19 +1667,15 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "8,4",
         "9,4",
         "10,4",
-        "8,5",
-        "8,6",
-        "7,7",
-        "7,8",
         "3,9",
-        "6,9",
         "4,10",
         "5,10",
-        "7,6",
-        "7,5",
-        "6,7",
-        "6,8",
-        "5,9"
+        "8,5",
+        "8,6",
+        "7,8",
+        "6,9",
+        "7,7",
+        "6,10"
       ],
       "width": 8,
       "height": 7
@@ -2498,19 +2488,21 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
       "category": "letters_upper",
       "dots": [
         "7,6",
-        "10,6",
         "6,7",
         "7,7",
-        "8,7",
         "9,7",
         "6,8",
-        "9,8",
         "5,9",
-        "8,9",
         "5,10",
-        "8,10"
+        "11,6",
+        "10,7",
+        "10,8",
+        "9,9",
+        "9,10",
+        "8,8",
+        "8,7"
       ],
-      "width": 6,
+      "width": 7,
       "height": 5
     },
     {
@@ -3620,6 +3612,78 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
       ],
       "width": 6,
       "height": 7
+    },
+    {
+      "id": "custom_1796161508214_9szi",
+      "name": "E",
+      "size": "sm",
+      "category": "greek",
+      "dots": [
+        "9,9",
+        "10,8",
+        "11,7",
+        "10,9",
+        "11,9",
+        "12,7",
+        "9,10",
+        "10,11",
+        "9,11"
+      ],
+      "width": 4,
+      "height": 5
+    },
+    {
+      "id": "custom_1796162246350_bjni",
+      "name": "ohm",
+      "size": "med",
+      "category": "greek",
+      "dots": [
+        "6,13",
+        "7,13",
+        "12,13",
+        "8,12",
+        "7,11",
+        "7,10",
+        "6,9",
+        "7,8",
+        "7,7",
+        "8,6",
+        "9,6",
+        "10,6",
+        "11,6",
+        "11,7",
+        "12,8",
+        "12,9",
+        "12,10",
+        "11,11",
+        "11,12",
+        "11,13"
+      ],
+      "width": 7,
+      "height": 8
+    },
+    {
+      "id": "custom_1796162334149_jizh",
+      "name": "ohm",
+      "size": "sm",
+      "category": "greek",
+      "dots": [
+        "7,11",
+        "11,11",
+        "8,11",
+        "8,10",
+        "7,9",
+        "10,11",
+        "11,10",
+        "11,9",
+        "8,8",
+        "8,7",
+        "9,7",
+        "10,7",
+        "11,8"
+      ],
+      "width": 5,
+      "height": 5
     }
   ],
   "equations": [
@@ -6787,64 +6851,1011 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
       ],
       "width": 50,
       "height": 25
+    },
+    {
+      "id": "eq_1796156896966",
+      "name": "Bjorken Scaling Variable",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796156918506_rb0a",
+          "characterId": "char_x_med",
+          "origin": {
+            "col": 98,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796156923792_mh4r",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 104,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796156929267_g8vt",
+          "characterId": "char_Q_med",
+          "origin": {
+            "col": 116,
+            "row": 94
+          }
+        },
+        {
+          "instanceId": "inst_1796156935600_4710",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 121,
+            "row": 91
+          }
+        },
+        {
+          "instanceId": "inst_1796156941169_p8yc",
+          "characterId": "num_2_med",
+          "origin": {
+            "col": 108,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796156961224_5jz9",
+          "characterId": "char_M_med",
+          "origin": {
+            "col": 115,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796156972497_dy8q",
+          "characterId": "char_v_med",
+          "origin": {
+            "col": 121,
+            "row": 106
+          }
+        }
+      ],
+      "manualDots": [
+        "109,97",
+        "108,97",
+        "107,97",
+        "106,97",
+        "105,97",
+        "104,97",
+        "110,97",
+        "111,97",
+        "112,97",
+        "113,97",
+        "114,97",
+        "115,97",
+        "116,97",
+        "117,97",
+        "118,97",
+        "120,97",
+        "119,97",
+        "121,97"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796161037607",
+      "name": "Parity-Violating Asymetry",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796161059920_ri0h",
+          "characterId": "char_A_med",
+          "origin": {
+            "col": 86,
+            "row": 104
+          }
+        },
+        {
+          "instanceId": "inst_1796161074566_vld8",
+          "characterId": "char_P_sm",
+          "origin": {
+            "col": 89,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796161081567_48jb",
+          "characterId": "char_V_sm",
+          "origin": {
+            "col": 93,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796161087534_pw00",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 99,
+            "row": 105
+          }
+        },
+        {
+          "instanceId": "inst_1796161116737_q6si",
+          "characterId": "greek_sigma_med",
+          "origin": {
+            "col": 110,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796161126816_2fq3",
+          "characterId": "char_R_med",
+          "origin": {
+            "col": 115,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161135470_up4j",
+          "characterId": "char_R_med",
+          "origin": {
+            "col": 110,
+            "row": 110
+          }
+        },
+        {
+          "instanceId": "inst_1796161142326_1hlb",
+          "characterId": "sym_minus_med",
+          "origin": {
+            "col": 121,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161145542_h6s8",
+          "characterId": "sym_plus_med",
+          "origin": {
+            "col": 116,
+            "row": 110
+          }
+        },
+        {
+          "instanceId": "inst_1796161155118_m0l5",
+          "characterId": "greek_sigma_med",
+          "origin": {
+            "col": 105,
+            "row": 108
+          }
+        },
+        {
+          "instanceId": "inst_1796161157031_b9c6",
+          "characterId": "greek_sigma_med",
+          "origin": {
+            "col": 128,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796161159265_8xvd",
+          "characterId": "greek_sigma_med",
+          "origin": {
+            "col": 123,
+            "row": 108
+          }
+        },
+        {
+          "instanceId": "inst_1796161314070_rrjy",
+          "characterId": "char_L_med",
+          "origin": {
+            "col": 133,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161315736_m5ha",
+          "characterId": "char_L_med",
+          "origin": {
+            "col": 128,
+            "row": 110
+          }
+        }
+      ],
+      "manualDots": [
+        "103,102",
+        "101,102",
+        "102,102",
+        "104,102",
+        "106,102",
+        "107,102",
+        "105,102",
+        "108,102",
+        "109,102",
+        "110,102",
+        "111,102",
+        "112,102",
+        "113,102",
+        "115,102",
+        "116,102",
+        "120,102",
+        "117,102",
+        "114,102",
+        "118,102",
+        "119,102",
+        "121,102",
+        "129,102",
+        "128,102",
+        "127,102",
+        "126,102",
+        "125,102",
+        "124,102",
+        "122,102",
+        "123,102"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796161392070",
+      "name": "Gauss's Law for Electricity",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796161409374_o7ya",
+          "characterId": "custom_1796146249402_dhr6",
+          "origin": {
+            "col": 94,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161418790_b3si",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 106,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796161432478_6a3k",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 112,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796161453758_elu6",
+          "characterId": "num_0_sm",
+          "origin": {
+            "col": 117,
+            "row": 110
+          }
+        },
+        {
+          "instanceId": "inst_1796161543574_ghsw",
+          "characterId": "custom_1796161508214_9szi",
+          "origin": {
+            "col": 111,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796161559838_gd4o",
+          "characterId": "char_p_sm",
+          "origin": {
+            "col": 120,
+            "row": 97
+          }
+        }
+      ],
+      "manualDots": [
+        "99,100",
+        "98,100",
+        "98,99",
+        "99,99",
+        "112,101",
+        "113,101",
+        "115,101",
+        "116,101",
+        "117,101",
+        "114,101",
+        "118,101",
+        "103,98",
+        "102,99",
+        "101,101",
+        "101,102"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796161584919",
+      "name": "Gauss's Law for Magnetism",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796161616102_lwrf",
+          "characterId": "char_B_med",
+          "origin": {
+            "col": 106,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796161625398_luv9",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 112,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796161635734_38l5",
+          "characterId": "custom_1796146249402_dhr6",
+          "origin": {
+            "col": 94,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161646254_er2a",
+          "characterId": "num_0_med",
+          "origin": {
+            "col": 118,
+            "row": 103
+          }
+        }
+      ],
+      "manualDots": [
+        "99,100",
+        "98,100",
+        "98,99",
+        "99,99"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796161674830",
+      "name": "Faraday's Law",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796161688414_lnld",
+          "characterId": "custom_1796146249402_dhr6",
+          "origin": {
+            "col": 99,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796161714272_eqte",
+          "characterId": "char_x_sm",
+          "origin": {
+            "col": 108,
+            "row": 102
+          }
+        },
+        {
+          "instanceId": "inst_1796161720134_n7eq",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 114,
+            "row": 104
+          }
+        },
+        {
+          "instanceId": "inst_1796161724872_2mqb",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 120,
+            "row": 104
+          }
+        },
+        {
+          "instanceId": "inst_1796161730190_rflj",
+          "characterId": "custom_1796148151800_fjue",
+          "origin": {
+            "col": 125,
+            "row": 99
+          }
+        },
+        {
+          "instanceId": "inst_1796161731767_ltwe",
+          "characterId": "custom_1796148151800_fjue",
+          "origin": {
+            "col": 122,
+            "row": 109
+          }
+        },
+        {
+          "instanceId": "inst_1796161742030_3le2",
+          "characterId": "char_B_med",
+          "origin": {
+            "col": 134,
+            "row": 99
+          }
+        },
+        {
+          "instanceId": "inst_1796161799926_3285",
+          "characterId": "char_t_med",
+          "origin": {
+            "col": 129,
+            "row": 109
+          }
+        }
+      ],
+      "manualDots": [
+        "131,94",
+        "130,95",
+        "129,97",
+        "129,98",
+        "110,99",
+        "110,100",
+        "109,102",
+        "108,103",
+        "120,101",
+        "121,101",
+        "122,101",
+        "123,101",
+        "124,101",
+        "125,101",
+        "128,101",
+        "126,101",
+        "127,101",
+        "129,101",
+        "130,101",
+        "131,101"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796161816516",
+      "name": "Ampere-Maxwell Law",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796161835574_4urx",
+          "characterId": "custom_1796146249402_dhr6",
+          "origin": {
+            "col": 90,
+            "row": 97
+          }
+        },
+        {
+          "instanceId": "inst_1796161842710_178j",
+          "characterId": "char_x_sm",
+          "origin": {
+            "col": 99,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796161848094_vhec",
+          "characterId": "char_B_med",
+          "origin": {
+            "col": 105,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161855774_d5tr",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 111,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161875574_rohn",
+          "characterId": "custom_1796148065912_lg7j",
+          "origin": {
+            "col": 113,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161883448_wqx7",
+          "characterId": "num_0_sm",
+          "origin": {
+            "col": 119,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796161886533_nwca",
+          "characterId": "num_0_sm",
+          "origin": {
+            "col": 140,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796161887213_um1k",
+          "characterId": "num_0_sm",
+          "origin": {
+            "col": 149,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796161893833_4hyr",
+          "characterId": "custom_1796148065912_lg7j",
+          "origin": {
+            "col": 134,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161900150_6rgr",
+          "characterId": "custom_1796161508214_9szi",
+          "origin": {
+            "col": 142,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161914822_rsot",
+          "characterId": "char_J_med",
+          "origin": {
+            "col": 127,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161919382_kl96",
+          "characterId": "sym_plus_med",
+          "origin": {
+            "col": 133,
+            "row": 100
+          }
+        },
+        {
+          "instanceId": "inst_1796161954693_vubs",
+          "characterId": "custom_1796148151800_fjue",
+          "origin": {
+            "col": 156,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796161955798_g2vi",
+          "characterId": "custom_1796148151800_fjue",
+          "origin": {
+            "col": 153,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796161961736_wvaq",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 165,
+            "row": 96
+          }
+        },
+        {
+          "instanceId": "inst_1796161966118_ywli",
+          "characterId": "char_t_med",
+          "origin": {
+            "col": 160,
+            "row": 106
+          }
+        }
+      ],
+      "manualDots": [
+        "101,95",
+        "101,96",
+        "100,98",
+        "99,99",
+        "159,95",
+        "160,94",
+        "161,92",
+        "161,91",
+        "152,98",
+        "153,98",
+        "154,98",
+        "155,98",
+        "156,98",
+        "157,98",
+        "160,98",
+        "161,98",
+        "159,98",
+        "158,98",
+        "151,98",
+        "124,95",
+        "124,96",
+        "123,97",
+        "123,98",
+        "122,99"
+      ],
+      "width": 50,
+      "height": 25
+    },
+    {
+      "id": "eq_1796162177445",
+      "name": "Mott Cross Section",
+      "category": "",
+      "characterInstances": [
+        {
+          "instanceId": "inst_1796162191965_x509",
+          "characterId": "char_d_sm",
+          "origin": {
+            "col": 63,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796162207014_nkib",
+          "characterId": "greek_sigma_med",
+          "origin": {
+            "col": 70,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796162227493_3m18",
+          "characterId": "char_d_sm",
+          "origin": {
+            "col": 58,
+            "row": 107
+          }
+        },
+        {
+          "instanceId": "inst_1796162383616_v288",
+          "characterId": "custom_1796162334149_jizh",
+          "origin": {
+            "col": 62,
+            "row": 106
+          }
+        },
+        {
+          "instanceId": "inst_1796162397213_ztga",
+          "characterId": "char_M_sm",
+          "origin": {
+            "col": 71,
+            "row": 109
+          }
+        },
+        {
+          "instanceId": "inst_1796162402622_6zd5",
+          "characterId": "char_o_sm",
+          "origin": {
+            "col": 77,
+            "row": 109
+          }
+        },
+        {
+          "instanceId": "inst_1796162409325_00bt",
+          "characterId": "char_t_sm",
+          "origin": {
+            "col": 81,
+            "row": 109
+          }
+        },
+        {
+          "instanceId": "inst_1796162411445_egx7",
+          "characterId": "char_t_sm",
+          "origin": {
+            "col": 85,
+            "row": 109
+          }
+        },
+        {
+          "instanceId": "inst_1796162531952_c2c2",
+          "characterId": "sym_equals_med",
+          "origin": {
+            "col": 91,
+            "row": 103
+          }
+        },
+        {
+          "instanceId": "inst_1796162540560_98j7",
+          "characterId": "char_Z_med",
+          "origin": {
+            "col": 109,
+            "row": 99
+          }
+        },
+        {
+          "instanceId": "inst_1796162546333_sy01",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 115,
+            "row": 95
+          }
+        },
+        {
+          "instanceId": "inst_1796162546838_ode9",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 126,
+            "row": 95
+          }
+        },
+        {
+          "instanceId": "inst_1796162547998_c8w6",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 107,
+            "row": 107
+          }
+        },
+        {
+          "instanceId": "inst_1796162549357_s9vt",
+          "characterId": "num_2_sm",
+          "origin": {
+            "col": 166,
+            "row": 98
+          }
+        },
+        {
+          "instanceId": "inst_1796162562293_4nux",
+          "characterId": "greek_alpha_sm",
+          "origin": {
+            "col": 118,
+            "row": 99
+          }
+        },
+        {
+          "instanceId": "inst_1796162641368_71e3",
+          "characterId": "num_4_med",
+          "origin": {
+            "col": 95,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162647770_ktu0",
+          "characterId": "char_E_med",
+          "origin": {
+            "col": 101,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162659538_8fqg",
+          "characterId": "char_s_sm",
+          "origin": {
+            "col": 110,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162663856_y6e6",
+          "characterId": "char_i_sm",
+          "origin": {
+            "col": 114,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162667848_quky",
+          "characterId": "char_n_sm",
+          "origin": {
+            "col": 118,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162676279_uanj",
+          "characterId": "num_4_sm",
+          "origin": {
+            "col": 123,
+            "row": 107
+          }
+        },
+        {
+          "instanceId": "inst_1796162689819_fga4",
+          "characterId": "greek_theta_med",
+          "origin": {
+            "col": 131,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162695275_ywmp",
+          "characterId": "num_2_med",
+          "origin": {
+            "col": 139,
+            "row": 111
+          }
+        },
+        {
+          "instanceId": "inst_1796162748879_l72e",
+          "characterId": "char_c_sm",
+          "origin": {
+            "col": 150,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796162753790_c4me",
+          "characterId": "char_o_sm",
+          "origin": {
+            "col": 154,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796162759825_37gv",
+          "characterId": "char_s_sm",
+          "origin": {
+            "col": 159,
+            "row": 101
+          }
+        },
+        {
+          "instanceId": "inst_1796162770481_f0s0",
+          "characterId": "num_2_med",
+          "origin": {
+            "col": 168,
+            "row": 107
+          }
+        },
+        {
+          "instanceId": "inst_1796162777935_8o01",
+          "characterId": "greek_theta_med",
+          "origin": {
+            "col": 173,
+            "row": 97
+          }
+        }
+      ],
+      "manualDots": [
+        "57,100",
+        "58,100",
+        "59,100",
+        "60,100",
+        "61,100",
+        "62,100",
+        "63,100",
+        "64,100",
+        "65,100",
+        "66,100",
+        "67,100",
+        "61,91",
+        "60,91",
+        "58,93",
+        "59,91",
+        "59,92",
+        "58,94",
+        "57,95",
+        "57,96",
+        "56,97",
+        "56,98",
+        "55,99",
+        "55,100",
+        "54,101",
+        "54,102",
+        "53,103",
+        "53,104",
+        "52,105",
+        "52,106",
+        "62,109",
+        "63,109",
+        "64,109",
+        "65,108",
+        "65,107",
+        "66,105",
+        "67,104",
+        "68,102",
+        "69,100",
+        "52,109",
+        "52,108",
+        "51,107",
+        "67,103",
+        "68,101",
+        "66,106",
+        "71,91",
+        "72,92",
+        "72,93",
+        "72,94",
+        "71,95",
+        "71,96",
+        "70,97",
+        "70,98",
+        "69,99",
+        "101,101",
+        "102,101",
+        "103,101",
+        "105,101",
+        "107,101",
+        "109,101",
+        "111,101",
+        "113,101",
+        "115,101",
+        "117,101",
+        "118,101",
+        "124,101",
+        "122,101",
+        "123,101",
+        "121,101",
+        "120,101",
+        "119,101",
+        "116,101",
+        "114,101",
+        "112,101",
+        "110,101",
+        "108,101",
+        "106,101",
+        "104,101",
+        "100,101",
+        "99,101",
+        "98,101",
+        "97,101",
+        "96,101",
+        "95,101",
+        "94,101",
+        "93,101",
+        "92,101",
+        "126,101",
+        "125,101",
+        "128,103",
+        "127,103",
+        "126,103",
+        "126,104",
+        "125,105",
+        "125,106",
+        "124,108",
+        "123,113",
+        "123,112",
+        "122,111",
+        "123,110",
+        "123,109",
+        "124,107",
+        "134,104",
+        "133,105",
+        "133,106",
+        "132,107",
+        "132,108",
+        "131,109",
+        "131,110",
+        "130,111",
+        "130,112",
+        "141,106",
+        "140,103",
+        "141,104",
+        "141,105",
+        "140,107",
+        "140,108",
+        "139,109",
+        "135,113",
+        "136,113",
+        "137,113",
+        "138,112",
+        "138,111",
+        "139,110",
+        "127,101",
+        "128,101",
+        "130,101",
+        "133,101",
+        "140,101",
+        "142,101",
+        "141,101",
+        "139,101",
+        "138,101",
+        "135,101",
+        "137,101",
+        "136,101",
+        "134,101",
+        "132,101",
+        "131,101",
+        "129,101",
+        "165,99",
+        "166,99",
+        "167,99",
+        "168,99",
+        "169,99"
+      ],
+      "width": 50,
+      "height": 25
     }
   ],
   "mainCanvas": {
     "equationInstances": [
       {
-        "instanceId": "eq_inst_1784659187788_z8oq",
-        "equationId": "eq_1784658410271",
-        "origin": {
-          "col": 252,
-          "row": 355
-        }
-      },
-      {
-        "instanceId": "eq_inst_1784734922595_v3tl",
-        "equationId": "eq_1784652206205",
-        "origin": {
-          "col": 248,
-          "row": 313
-        }
-      },
-      {
-        "instanceId": "eq_inst_1786393987661_15dr",
-        "equationId": "eq_1784650858962",
-        "origin": {
-          "col": 231,
-          "row": 399
-        }
-      },
-      {
-        "instanceId": "eq_inst_1786397949546_q29b",
-        "equationId": "eq_1786396510608",
-        "origin": {
-          "col": 218,
-          "row": 333
-        }
-      },
-      {
-        "instanceId": "eq_inst_1786397972911_79ol",
-        "equationId": "eq_1786396750883",
-        "origin": {
-          "col": 218,
-          "row": 375
-        }
-      },
-      {
-        "instanceId": "eq_inst_1786397985213_iorx",
-        "equationId": "eq_1786395947573",
-        "origin": {
-          "col": 246,
-          "row": 335
-        }
-      },
-      {
         "instanceId": "eq_inst_1796145290641_5c1z",
         "equationId": "eq_1796143301953",
         "origin": {
           "col": 235,
-          "row": 109
+          "row": 107
         }
       },
       {
@@ -6909,6 +7920,86 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
         "origin": {
           "col": 263,
           "row": 238
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796156804791_6qo8",
+        "equationId": "eq_1796152991386",
+        "origin": {
+          "col": 227,
+          "row": 278
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796156808811_5npf",
+        "equationId": "eq_1796152778367",
+        "origin": {
+          "col": 221,
+          "row": 257
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796156812310_4w74",
+        "equationId": "eq_1796153161933",
+        "origin": {
+          "col": 232,
+          "row": 300
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162099693_yn1d",
+        "equationId": "eq_1796156896966",
+        "origin": {
+          "col": 215,
+          "row": 325
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162103078_giov",
+        "equationId": "eq_1796161037607",
+        "origin": {
+          "col": 266,
+          "row": 319
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162105270_jn59",
+        "equationId": "eq_1796161392070",
+        "origin": {
+          "col": 216,
+          "row": 347
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162107679_cqpo",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 258,
+          "row": 344
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162113190_jd1u",
+        "equationId": "eq_1796161674830",
+        "origin": {
+          "col": 254,
+          "row": 361
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162117565_zvf9",
+        "equationId": "eq_1796161816516",
+        "origin": {
+          "col": 231,
+          "row": 381
+        }
+      },
+      {
+        "instanceId": "eq_inst_1796162478469_x8no",
+        "equationId": "eq_1796162177445",
+        "origin": {
+          "col": 248,
+          "row": 397
         }
       }
     ],
