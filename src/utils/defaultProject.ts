@@ -6939,7 +6939,7 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
     },
     {
       "id": "eq_1796161037607",
-      "name": "Parity-Violating Asymetry",
+      "name": "Parity-Violating Asymmetry",
       "category": "",
       "characterInstances": [
         {
