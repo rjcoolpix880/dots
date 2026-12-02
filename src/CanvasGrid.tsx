@@ -59,6 +59,12 @@ interface CanvasGridProps {
   onBlockDelete?: (instanceId: string) => void;
   onBlocksDelete?: (instanceIds: Set<string>) => void;
   renderBlocksBlack?: boolean;
+
+  // Optional rendering overlays / behavior switches
+  disableManualDots?: boolean;              // single clicks no longer toggle manual dots
+  dotColorOverrides?: Map<string, string>;  // per-cell ON dot color (e.g. color by equation)
+  highlightDots?: Set<string>;              // OFF cells to tint (e.g. packing border zones)
+  highlightColor?: string;
 }
 
 // --- Seeded PRNG & Blue Noise Generator ---
@@ -172,7 +178,11 @@ export default function CanvasGrid({
   onBlocksMove,
   onBlockDelete,
   onBlocksDelete,
-  renderBlocksBlack = false
+  renderBlocksBlack = false,
+  disableManualDots = false,
+  dotColorOverrides,
+  highlightDots,
+  highlightColor = '#d1d5db'
 }: CanvasGridProps) {
   const BASE_SPACING = Math.max(1, unitSpacing);
   const SPACING_X = BASE_SPACING;
@@ -730,6 +740,10 @@ export default function CanvasGrid({
                   next.delete(key);
                   return next;
                 });
+              } else if (disableManualDots) {
+                // Manual dot editing turned off: a plain click just clears selection
+                setSelectedDots(new Set());
+                notifySelectBlocks(new Set());
               } else {
                 // Single click toggle manual dot
                 pushHistory(onDots);
@@ -1022,6 +1036,8 @@ export default function CanvasGrid({
 
           if (isSelected) {
             ctx.fillStyle = '#3b82f6';
+          } else if (dotColorOverrides && dotColorOverrides.has(key)) {
+            ctx.fillStyle = dotColorOverrides.get(key)!;
           } else if (isBlockDot) {
             ctx.fillStyle = renderBlocksBlack ? '#000000' : '#15803d'; // Black or Dark Green for linked CAD block dots
           } else {
@@ -1041,9 +1057,11 @@ export default function CanvasGrid({
           }
         } else {
           const renderSize = Math.max(0.5, offDotSize + sizeShift);
-          ctx.fillStyle = isSelected ? '#3b82f6' : '#1a1a1a';
+          // Highlighted cells (packing buffer) replace the dark OFF dot with a light grey one, like Step 4 debug mode
+          const isHighlighted = !isSelected && !!highlightDots && highlightDots.has(key);
+          ctx.fillStyle = isSelected ? '#3b82f6' : isHighlighted ? highlightColor : '#1a1a1a';
           ctx.beginPath();
-          ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
+          ctx.arc(world.x, world.y, isHighlighted ? (renderSize / 2) + 1 : renderSize / 2, 0, Math.PI * 2);
           ctx.fill();
 
           if (isSelected) {
@@ -1171,7 +1189,8 @@ export default function CanvasGrid({
   }, [
     transform, onDots, selectedDots, isPasting, isInvertedPaste, onDotSize, offDotSize,
     randomPercent, randomSeed, blueNoiseTile, gridCols, gridRows, baselineLines, panelBounds,
-    stampBlockPattern, blockDots, placedBlocks, effectiveSelectedBlockIds, renderBlocksBlack
+    stampBlockPattern, blockDots, placedBlocks, effectiveSelectedBlockIds, renderBlocksBlack,
+    dotColorOverrides, highlightDots, highlightColor
   ]);
 
   useEffect(() => {

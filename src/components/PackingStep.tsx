@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import type { CharacterBlock, CharacterCategory, GridCell, PackingState, PlacedPackedCharacter } from '../types/cad';
 import { getCellKey, parseCellKey, getShiftedCell, normalizeDotsToOrigin } from '../utils/blockUtils';
 import { exportDotPatternJson } from '../utils/storage';
+import { buildDilationOffsets, computeBorderZone } from '../utils/equationPacking';
 
 interface Point { x: number; y: number; }
 
@@ -15,6 +16,7 @@ interface PlacedCharacter {
 interface PackingStepProps {
   characters: CharacterBlock[];
   resolvedDots: Set<string>;
+  equationUnitDots?: string[][]; // dots of each equation placed on the Main Canvas (one array per instance)
   panelWidth: number;
   panelHeight: number;
   unitSpacing?: number;
@@ -111,30 +113,6 @@ function generateBlueNoiseTile(seed: number): Float32Array {
   return matrix;
 }
 
-// Staggered hex neighbors helper
-const getHexNeighbors = (col: number, row: number): GridCell[] => {
-  const neighbors: GridCell[] = [
-    { col: col - 1, row },
-    { col: col + 1, row }
-  ];
-  if (row % 2 === 0) {
-    neighbors.push(
-      { col: col - 1, row: row - 1 },
-      { col: col,     row: row - 1 },
-      { col: col - 1, row: row + 1 },
-      { col: col,     row: row + 1 }
-    );
-  } else {
-    neighbors.push(
-      { col: col,     row: row - 1 },
-      { col: col + 1, row: row - 1 },
-      { col: col,     row: row + 1 },
-      { col: col + 1, row: row + 1 }
-    );
-  }
-  return neighbors;
-};
-
 // Shuffle function using custom PRNG
 function shuffleArray<T>(array: T[], rng: () => number) {
   for (let i = array.length - 1; i > 0; i--) {
@@ -159,6 +137,7 @@ const SectionHeader: React.FC<{ title: string; description: string }> = ({ title
 export const PackingStep: React.FC<PackingStepProps> = ({
   characters,
   resolvedDots,
+  equationUnitDots = [],
   panelWidth,
   panelHeight,
   unitSpacing = 32,
@@ -176,6 +155,11 @@ export const PackingStep: React.FC<PackingStepProps> = ({
 
   // States
   const [debugMode, setDebugMode] = useState<boolean>(false);
+  const [statsOpen, setStatsOpen] = useState<boolean>(false);
+  // Material preview (panel + hole colors)
+  const [previewEnabled, setPreviewEnabled] = useState<boolean>(packingState?.previewEnabled ?? false);
+  const [previewPanelColor, setPreviewPanelColor] = useState<string>(packingState?.previewPanelColor ?? '#8c4a2f'); // Corten steel
+  const [previewHoleColor, setPreviewHoleColor] = useState<string>(packingState?.previewHoleColor ?? '#ffffff');
   const [selectedCategories, setSelectedCategories] = useState<Set<CharacterCategory>>(
     () => new Set(packingState?.selectedCategories ?? ['letters_upper', 'letters_lower', 'greek', 'numbers'])
   );
@@ -189,6 +173,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   const [randomPercent, setRandomPercent] = useState<number>(packingState?.randomPercent ?? 0);
   const [randomSeed, setRandomSeed] = useState<number>(packingState?.randomSeed ?? 1); // Seed for random sizing
   const [packingSeed, setPackingSeed] = useState<number>(packingState?.packingSeed ?? 1); // Seed for letter packing
+  const [packingBorder, setPackingBorder] = useState<number>(packingState?.packingBorder ?? 1); // Empty dots around packed letters
 
   // Gradient Random Fade States
   const [fadeEnabled, setFadeEnabled] = useState<boolean>(packingState?.fadeEnabled ?? false);
@@ -196,6 +181,14 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   const [fadeEnd, setFadeEnd] = useState<number>(packingState?.fadeEnd ?? 80); // % from bottom
   const [fadeSmoothness, setFadeSmoothness] = useState<number>(packingState?.fadeSmoothness ?? 30); // noise amplitude %
   const [fadeSeed, setFadeSeed] = useState<number>(packingState?.fadeSeed ?? 42);
+  // Separate fade ranges (% from bottom) for whole-unit flipping
+  const [eqFadeStart, setEqFadeStart] = useState<number>(packingState?.eqFadeStart ?? packingState?.fadeStart ?? 20);
+  const [eqFadeEnd, setEqFadeEnd] = useState<number>(packingState?.eqFadeEnd ?? packingState?.fadeEnd ?? 80);
+  const [letterFadeStart, setLetterFadeStart] = useState<number>(packingState?.letterFadeStart ?? packingState?.fadeStart ?? 20);
+  const [letterFadeEnd, setLetterFadeEnd] = useState<number>(packingState?.letterFadeEnd ?? packingState?.fadeEnd ?? 80);
+  const [fadeEquationUnits, setFadeEquationUnits] = useState<boolean>(packingState?.fadeEquationUnits ?? false);
+  const [fadeLetterUnits, setFadeLetterUnits] = useState<boolean>(packingState?.fadeLetterUnits ?? false);
+  const [fadeSoftness, setFadeSoftness] = useState<number>(packingState?.fadeSoftness ?? 0); // 0 = hard flip, 1 = flipped dot size follows the gradient
   
   // Placed character states populated explicitly on button click or loaded from packingState
   const [packedCharacters, setPackedCharacters] = useState<PlacedCharacter[]>(() => {
@@ -256,21 +249,10 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     return set;
   }, [bbox, resolvedDots]);
 
-  // Extract initial 1-pixel buffer neighbors for original dots
+  // Extract initial buffer (packingBorder dots wide) around original dots
   const initialBufferDots = useMemo(() => {
-    const set = new Set<string>();
-    croppedOriginalDots.forEach(key => {
-      const { col, row } = parseCellKey(key);
-      const neighbors = getHexNeighbors(col, row);
-      neighbors.forEach(nbr => {
-        const nKey = getCellKey(nbr.col, nbr.row);
-        if (!croppedOriginalDots.has(nKey)) {
-          set.add(nKey);
-        }
-      });
-    });
-    return set;
-  }, [croppedOriginalDots]);
+    return computeBorderZone(croppedOriginalDots, packingBorder);
+  }, [croppedOriginalDots, packingBorder]);
 
   // Total packed dots set
   const packedDotsSet = useMemo(() => {
@@ -282,12 +264,14 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   }, [packedCharacters]);
 
   // Combined final ON dots (Original cropped + Packed + Fade effect if enabled)
-  const finalOnDots = useMemo(() => {
+  // flipAmount: for flipped cells only, how far the dot size moves from its original size (1 = full flip)
+  const fadeResult = useMemo(() => {
     const baselineSet = new Set<string>(croppedOriginalDots);
     packedDotsSet.forEach(key => baselineSet.add(key));
+    const flipAmount = new Map<string, number>();
 
     if (!fadeEnabled || !bbox) {
-      return baselineSet;
+      return { onSet: baselineSet, flipAmount };
     }
 
     const fadedSet = new Set<string>();
@@ -295,6 +279,45 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     const s = fadeStart / 100;
     const e = fadeEnd / 100;
     const smoothness = fadeSmoothness / 100;
+
+    const flipProbability = (noisyDist: number, start = s, end = e) => {
+      let p = 0;
+      if (end > start) {
+        p = (noisyDist - start) / (end - start);
+      } else {
+        p = noisyDist >= start ? 1 : 0;
+      }
+      return Math.max(0, Math.min(1, p));
+    };
+
+    // Whole-unit flipping: every dot of an equation / packed letter shares one flip decision,
+    // made at the unit's center row so the unit follows the same gradient as the background.
+    const unitDecision = new Map<string, { p: number; flip: boolean }>();
+    const addUnits = (units: string[][], salt: number, start: number, end: number) => {
+      units.forEach(unitDots => {
+        const inside = unitDots.filter(k => {
+          const { col, row } = parseCellKey(k);
+          return col >= bbox.minCol && col <= bbox.maxCol && row >= bbox.minRow && row <= bbox.maxRow;
+        });
+        if (inside.length === 0) return;
+        let minC = Infinity, minR = Infinity, sumR = 0, sumC = 0;
+        inside.forEach(k => {
+          const { col, row } = parseCellKey(k);
+          sumR += row; sumC += col;
+          if (row < minR || (row === minR && col < minC)) { minR = row; minC = col; }
+        });
+        const cRow = sumR / inside.length;
+        const cCol = Math.round(sumC / inside.length);
+        const yPct = heightInRows > 0 ? (cRow - bbox.minRow) / heightInRows : 0;
+        const noise = (getCellRng(cCol, Math.round(cRow), fadeSeed) - 0.5) * smoothness;
+        const p = flipProbability((1 - yPct) + noise, start / 100, end / 100);
+        const flip = getCellRng(minC, minR, fadeSeed + salt) < p;
+        const decision = { p, flip };
+        inside.forEach(k => unitDecision.set(k, decision));
+      });
+    };
+    if (fadeEquationUnits) addUnits(equationUnitDots, 7000, eqFadeStart, eqFadeEnd);
+    if (fadeLetterUnits) addUnits(packedCharacters.map(pc => Array.from(pc.dots)), 9000, letterFadeStart, letterFadeEnd);
 
     for (let r = bbox.minRow; r <= bbox.maxRow; r++) {
       const y_pct = heightInRows > 0 ? (r - bbox.minRow) / heightInRows : 0;
@@ -311,28 +334,63 @@ export const PackingStep: React.FC<PackingStepProps> = ({
         const noise = (randVal - 0.5) * smoothness;
         const noisyDist = dist + noise;
 
-        // Calculate flip probability
-        let p = 0;
-        if (e > s) {
-          p = (noisyDist - s) / (e - s);
-        } else {
-          p = noisyDist >= s ? 1 : 0;
-        }
-        p = Math.max(0, Math.min(1, p));
+        // Calculate flip probability (unit dots use their unit's shared decision)
+        const unit = unitDecision.get(key);
+        const p = unit ? unit.p : flipProbability(noisyDist);
 
         // Use a second derived random value for flipping to avoid correlation with the noise
         const randVal2 = getCellRng(c, r, fadeSeed + 5000);
 
-        const shouldFlip = randVal2 < p;
+        const shouldFlip = unit ? unit.flip : randVal2 < p;
         const isOn = shouldFlip ? !originallyOn : originallyOn;
 
         if (isOn) {
           fadedSet.add(key);
         }
+
+        // Fade size blend (background dots only; equations and packed letters are never blended).
+        // On each side of the fade midpoint, the odd-one-out dots move toward the surrounding size:
+        // - below the midpoint (p < 0.5): the few FLIPPED dots (big in a small field) shrink back
+        // - above the midpoint (p > 0.5): the few UNFLIPPED dots (small in a big field) grow
+        // No effect at the midpoint; strongest at the ends of the fade.
+        // Stored value = how far the dot sits toward its current state (1 = unchanged).
+        const isMinority = p < 0.5 ? shouldFlip : p > 0.5 ? !shouldFlip : false;
+        if (fadeSoftness > 0 && !originallyOn && isMinority) {
+          const strength = Math.abs(p - 0.5) * 2;
+          flipAmount.set(key, 1 - fadeSoftness * strength);
+        }
       }
     }
-    return fadedSet;
-  }, [croppedOriginalDots, packedDotsSet, fadeEnabled, fadeStart, fadeEnd, fadeSmoothness, fadeSeed, bbox]);
+    return { onSet: fadedSet, flipAmount };
+  }, [croppedOriginalDots, packedDotsSet, fadeEnabled, fadeStart, fadeEnd, fadeSmoothness, fadeSeed, fadeSoftness, bbox,
+      fadeEquationUnits, fadeLetterUnits, equationUnitDots, packedCharacters,
+      eqFadeStart, eqFadeEnd, letterFadeStart, letterFadeEnd]);
+
+  const finalOnDots = fadeResult.onSet;
+  const fadeFlipAmounts = fadeResult.flipAmount;
+
+  // Hole diameter for a cell in a given ON/OFF state (shared by drawing and laser export)
+  const getStateDotSize = (on: boolean, isOriginalDot: boolean, isPackedDot: boolean, sizeShift: number): number => {
+    if (on) {
+      if (isPackedDot && !isOriginalDot) {
+        const minAllowed = Math.min(onDotSize, offDotSize);
+        const maxAllowed = Math.max(onDotSize, offDotSize);
+        return Math.max(minAllowed, Math.min(maxAllowed, packedDotSize - sizeShift));
+      }
+      return Math.max(1, onDotSize - sizeShift);
+    }
+    const baseSize = isPackedDot ? onDotSize - (packedDotSize - offDotSize) : offDotSize;
+    return Math.max(0.5, baseSize + sizeShift);
+  };
+
+  // Final size; when fade size blend applies, the dot sits part way between its other state and its current state
+  const getFinalDotSize = (key: string, isOn: boolean, isOriginalDot: boolean, isPackedDot: boolean, sizeShift: number): number => {
+    const target = getStateDotSize(isOn, isOriginalDot, isPackedDot, sizeShift);
+    const t = fadeFlipAmounts.get(key);
+    if (t === undefined) return target;
+    const original = getStateDotSize(!isOn, isOriginalDot, isPackedDot, sizeShift);
+    return original + (target - original) * t;
+  };
 
   const effectiveBufferDots = useMemo(() => {
     return packedCharacters.length > 0 ? packedBufferDots : initialBufferDots;
@@ -343,6 +401,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     if (!bbox) return;
 
     const rng = mulberry32(packingSeed);
+    const borderOffsets = [buildDilationOffsets(packingBorder, 0), buildDilationOffsets(packingBorder, 1)];
 
     // Initialize blocked cells and buffers from original cropped canvas dots + their neighbors
     const blocked = new Set<string>();
@@ -418,12 +477,13 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             tempResolvedDots.forEach(key => {
               blocked.add(key);
               const { col, row } = parseCellKey(key);
-              const neighbors = getHexNeighbors(col, row);
-              neighbors.forEach(nbr => {
-                const nKey = getCellKey(nbr.col, nbr.row);
+              const offs = borderOffsets[row & 1];
+              for (let i = 0; i < offs.length; i += 2) {
+                const nKey = getCellKey(col + offs[i], row + offs[i + 1]);
+                if (nKey === key) continue;
                 blocked.add(nKey);
                 bufferDots.add(nKey);
-              });
+              }
             });
 
             break;
@@ -474,7 +534,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
 
     const scaleX = (width * 0.8) / wWidth;
     const scaleY = (height * 0.8) / wHeight;
-    const scale = Math.min(2.0, Math.max(0.2, Math.min(scaleX, scaleY)));
+    const scale = Math.min(2.0, Math.max(0.01, Math.min(scaleX, scaleY)));
 
     const centerWorldX = (minWorld.x + maxWorld.x) / 2;
     const centerWorldY = (minWorld.y + maxWorld.y) / 2;
@@ -546,7 +606,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     const zoomSpeed = 0.1;
     const delta = e.deltaY > 0 ? 1 - zoomSpeed : 1 + zoomSpeed;
     let newScale = transform.scale * delta;
-    newScale = Math.max(0.1, Math.min(newScale, 8));
+    newScale = Math.max(0.01, Math.min(newScale, 8));
 
     const targetX = (mouseX - transform.x) / transform.scale;
     const targetY = (mouseY - transform.y) / transform.scale;
@@ -576,12 +636,23 @@ export const PackingStep: React.FC<PackingStepProps> = ({
       return;
     }
 
-    // Determine what range to draw (render bounding box area + padding around it)
-    const padding = 5;
-    const startCol = bbox.minCol - padding;
-    const endCol = bbox.maxCol + padding;
-    const startRow = bbox.minRow - padding;
-    const endRow = bbox.maxRow + padding;
+    // Only draw dots inside the panel boundary set on the Main Canvas
+    const startCol = bbox.minCol;
+    const endCol = bbox.maxCol;
+    const startRow = bbox.minRow;
+    const endRow = bbox.maxRow;
+
+    // Material preview: panel colored sheet with every dot rendered as a hole
+    const isPreview = previewEnabled && !debugMode;
+    if (isPreview) {
+      // Span even rows (no offset) and odd rows (shifted right by half a pitch)
+      const left = bbox.minCol * SPACING_X - SPACING_X / 2;
+      const right = bbox.maxCol * SPACING_X + SPACING_X;
+      const top = bbox.minRow * SPACING_Y - SPACING_Y / 2;
+      const bottom = bbox.maxRow * SPACING_Y + SPACING_Y / 2;
+      ctx.fillStyle = previewPanelColor;
+      ctx.fillRect(left, top, right - left, bottom - top);
+    }
 
     // Drawing calculations
     const threshold = randomPercent / 100;
@@ -613,20 +684,9 @@ export const PackingStep: React.FC<PackingStepProps> = ({
         // Grid boundaries check: highlight bounding box in debug mode
         const inBbox = (c >= bbox.minCol && c <= bbox.maxCol && r >= bbox.minRow && r <= bbox.maxRow);
 
-        if (isOn) {
-          let renderSize = 12;
-          if (isOriginalDot) {
-            renderSize = Math.max(1, onDotSize - sizeShift);
-          } else if (isPackedDot) {
-            renderSize = packedDotSize - sizeShift;
-            const minAllowed = Math.min(onDotSize, offDotSize);
-            const maxAllowed = Math.max(onDotSize, offDotSize);
-            renderSize = Math.max(minAllowed, Math.min(maxAllowed, renderSize));
-          } else {
-            // Flipped from OFF to ON
-            renderSize = Math.max(1, onDotSize - sizeShift);
-          }
+        const renderSize = getFinalDotSize(key, isOn, isOriginalDot, isPackedDot, sizeShift);
 
+        if (isOn) {
           if (debugMode) {
             if (isOriginalDot) {
               ctx.fillStyle = '#15803d'; // Green for equations
@@ -636,7 +696,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               ctx.fillStyle = '#3b82f6'; // Blue for flipped ON dots
             }
           } else {
-            ctx.fillStyle = '#000000'; // All black in normal mode
+            ctx.fillStyle = isPreview ? previewHoleColor : '#000000'; // All black in normal mode
           }
 
           ctx.beginPath();
@@ -644,12 +704,6 @@ export const PackingStep: React.FC<PackingStepProps> = ({
           ctx.fill();
         } else {
           // Off Dots / Spaces
-          let baseSize = offDotSize;
-          if (isPackedDot) {
-            baseSize = onDotSize - (packedDotSize - offDotSize);
-          }
-          const renderSize = Math.max(0.5, baseSize + sizeShift);
-
           if (debugMode && isBufferDot && inBbox) {
             ctx.fillStyle = '#d1d5db'; // Light Grey for spacing buffers in debug mode
             ctx.beginPath();
@@ -662,7 +716,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
             ctx.fill();
           } else {
             // Standard OFF dot - colored dark charcoal like Main Canvas to make blue noise visible
-            ctx.fillStyle = '#1a1a1a';
+            ctx.fillStyle = isPreview ? previewHoleColor : '#1a1a1a';
             ctx.beginPath();
             ctx.arc(world.x, world.y, renderSize / 2, 0, Math.PI * 2);
             ctx.fill();
@@ -704,8 +758,8 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   useEffect(() => {
     draw();
   }, [
-    transform, debugMode, croppedOriginalDots, packedCharacters, packedBufferDots, initialBufferDots, finalOnDots, onDotSize, offDotSize, packedDotSize,
-    randomPercent, blueNoiseTile, bbox
+    transform, debugMode, croppedOriginalDots, packedCharacters, packedBufferDots, initialBufferDots, finalOnDots, fadeFlipAmounts, onDotSize, offDotSize, packedDotSize,
+    randomPercent, blueNoiseTile, bbox, previewEnabled, previewPanelColor, previewHoleColor
   ]);
 
   const handleCategoryToggle = (category: CharacterCategory) => {
@@ -746,26 +800,7 @@ export const PackingStep: React.FC<PackingStepProps> = ({
           }
         }
 
-        let renderSize = 0;
-        if (isOn) {
-          if (isOriginalDot) {
-            renderSize = Math.max(1, onDotSize - sizeShift);
-          } else if (isPackedDot) {
-            renderSize = packedDotSize - sizeShift;
-            const minAllowed = Math.min(onDotSize, offDotSize);
-            const maxAllowed = Math.max(onDotSize, offDotSize);
-            renderSize = Math.max(minAllowed, Math.min(maxAllowed, renderSize));
-          } else {
-            renderSize = Math.max(1, onDotSize - sizeShift);
-          }
-        } else {
-          // Off Dots / Spaces
-          let baseSize = offDotSize;
-          if (isPackedDot) {
-            baseSize = onDotSize - (packedDotSize - offDotSize);
-          }
-          renderSize = Math.max(0.5, baseSize + sizeShift);
-        }
+        const renderSize = getFinalDotSize(key, isOn, isOriginalDot, isPackedDot, sizeShift);
 
         dotSizesMap.set(key, Number(renderSize.toFixed(2)));
       }
@@ -790,7 +825,18 @@ export const PackingStep: React.FC<PackingStepProps> = ({
         fadeEnd,
         fadeSmoothness,
         fadeSeed,
+        fadeSoftness,
+        fadeEquationUnits,
+        fadeLetterUnits,
+        eqFadeStart,
+        eqFadeEnd,
+        letterFadeStart,
+        letterFadeEnd,
+        previewEnabled,
+        previewPanelColor,
+        previewHoleColor,
         selectedCategories: Array.from(selectedCategories),
+        packingBorder,
         packedCharacters: packedCharacters.map(p => ({
           characterId: p.characterId,
           name: p.name,
@@ -812,7 +858,18 @@ export const PackingStep: React.FC<PackingStepProps> = ({
     fadeEnd,
     fadeSmoothness,
     fadeSeed,
+    fadeSoftness,
+    fadeEquationUnits,
+    fadeLetterUnits,
+    eqFadeStart,
+    eqFadeEnd,
+    letterFadeStart,
+    letterFadeEnd,
+    previewEnabled,
+    previewPanelColor,
+    previewHoleColor,
     selectedCategories,
+    packingBorder,
     packedCharacters,
     packedBufferDots
   ]);
@@ -829,16 +886,21 @@ export const PackingStep: React.FC<PackingStepProps> = ({
   return (
     <div className="step-container packing-step">
       <main className="step-workspace packing-canvas-wrapper" style={{ position: 'relative', flex: 1, height: '100%' }}>
-        <div className="editor-toolbar" style={{ position: 'absolute', top: '10px', left: '10px', right: '10px', zIndex: 10, background: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(8px)', borderRadius: '12px', padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
-          <div className="toolbar-stats" style={{ display: 'flex', gap: '20px', fontSize: '13px' }}>
-            <span>Crop Boundary: <strong>{bbox.width} × {bbox.height} units ({bbox.gridColsCount} cols × {bbox.gridRowsCount} rows)</strong></span>
-            <span>Original Dots: <strong style={{ color: '#15803d' }}>{croppedOriginalDots.size}</strong></span>
-            <span>Packed Characters: <strong style={{ color: '#ef4444' }}>{packedCharacters.length}</strong></span>
-            <span>Total Dots: <strong>{finalOnDots.size}</strong></span>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 10, background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(8px)', borderRadius: '10px', padding: '6px 8px', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '12px', display: 'flex', flexDirection: 'column', gap: '6px', maxWidth: '320px' }}>
+          <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+            <button className="btn outline-sm" onClick={() => setStatsOpen(o => !o)} title={statsOpen ? 'Hide stats' : 'Show stats'}>
+              {statsOpen ? '◂ Stats' : 'Stats ▸'}
+            </button>
             <button className="btn outline-sm" onClick={centerCanvasOnBbox}>🔍 Reset View</button>
           </div>
+          {statsOpen && (
+            <div className="toolbar-stats" style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '2px 4px 4px' }}>
+              <span>Crop Boundary: <strong>{bbox.width} × {bbox.height} units ({bbox.gridColsCount} cols × {bbox.gridRowsCount} rows)</strong></span>
+              <span>Original Dots: <strong style={{ color: '#15803d' }}>{croppedOriginalDots.size}</strong></span>
+              <span>Packed Characters: <strong style={{ color: '#ef4444' }}>{packedCharacters.length}</strong></span>
+              <span>Total Dots: <strong>{finalOnDots.size}</strong></span>
+            </div>
+          )}
         </div>
         <canvas
           ref={canvasRef}
@@ -959,6 +1021,21 @@ export const PackingStep: React.FC<PackingStepProps> = ({
               </div>
             </div>
 
+            {/* Border between packed dots */}
+            <div className="setting-group" style={{ marginBottom: '20px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                Border Between Packed Dots: {packingBorder} dot{packingBorder === 1 ? '' : 's'}
+              </label>
+              <input
+                type="range"
+                min="0"
+                max="10"
+                value={packingBorder}
+                onChange={e => setPackingBorder(Number(e.target.value))}
+                style={{ width: '100%' }}
+              />
+            </div>
+
             {/* Text Packing Seed (moved up to packing area) */}
             <div className="setting-group" style={{ marginBottom: '20px' }}>
               <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
@@ -1053,6 +1130,77 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                       style={{ width: '100%' }}
                     />
                   </div>
+
+                  <label className="ios-switch-container" style={{ fontSize: '12px' }}>
+                    <span>Flip equations as whole units</span>
+                    <span className="ios-switch">
+                      <input type="checkbox" checked={fadeEquationUnits} onChange={e => setFadeEquationUnits(e.target.checked)} />
+                      <span className="ios-switch-slider"></span>
+                    </span>
+                  </label>
+                  {fadeEquationUnits && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingLeft: '10px', borderLeft: '2px solid #e2e8f0', marginTop: '-6px' }}>
+                      <div className="setting-group" style={{ marginBottom: '0' }}>
+                        <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                          Equation Fade Start: {eqFadeStart}%
+                        </label>
+                        <input type="range" min="0" max="100" value={eqFadeStart} onChange={e => setEqFadeStart(Number(e.target.value))} style={{ width: '100%' }} />
+                      </div>
+                      <div className="setting-group" style={{ marginBottom: '0' }}>
+                        <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                          Equation Fade End: {eqFadeEnd}%
+                        </label>
+                        <input type="range" min="0" max="100" value={eqFadeEnd} onChange={e => setEqFadeEnd(Number(e.target.value))} style={{ width: '100%' }} />
+                      </div>
+                    </div>
+                  )}
+
+                  <label className="ios-switch-container" style={{ fontSize: '12px' }}>
+                    <span>Flip packed letters as whole units</span>
+                    <span className="ios-switch">
+                      <input type="checkbox" checked={fadeLetterUnits} onChange={e => setFadeLetterUnits(e.target.checked)} />
+                      <span className="ios-switch-slider"></span>
+                    </span>
+                  </label>
+                  {fadeLetterUnits && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingLeft: '10px', borderLeft: '2px solid #e2e8f0', marginTop: '-6px' }}>
+                      <div className="setting-group" style={{ marginBottom: '0' }}>
+                        <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                          Letter Fade Start: {letterFadeStart}%
+                        </label>
+                        <input type="range" min="0" max="100" value={letterFadeStart} onChange={e => setLetterFadeStart(Number(e.target.value))} style={{ width: '100%' }} />
+                      </div>
+                      <div className="setting-group" style={{ marginBottom: '0' }}>
+                        <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                          Letter Fade End: {letterFadeEnd}%
+                        </label>
+                        <input type="range" min="0" max="100" value={letterFadeEnd} onChange={e => setLetterFadeEnd(Number(e.target.value))} style={{ width: '100%' }} />
+                      </div>
+                    </div>
+                  )}
+                  {(fadeEquationUnits || fadeLetterUnits) && (
+                    <div style={{ fontSize: '10px', color: '#64748b', marginTop: '-8px' }}>
+                      Each whole equation/letter flips together based on where its center sits within its own fade range above. The background still uses the main Fade Start/End.
+                    </div>
+                  )}
+
+                  <div className="setting-group" style={{ marginBottom: '0' }}>
+                    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>
+                      Fade Size Blend: {fadeSoftness.toFixed(2)}
+                    </label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={fadeSoftness}
+                      onChange={e => setFadeSoftness(Number(e.target.value))}
+                      style={{ width: '100%' }}
+                    />
+                    <div style={{ fontSize: '10px', color: '#64748b', marginTop: '2px' }}>
+                      0 = flipped dots fully swap size. Higher = flipped dots resize gradually along the fade.
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -1106,6 +1254,49 @@ export const PackingStep: React.FC<PackingStepProps> = ({
                   <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db' }}></div>
                   <span>Buffer Boundary (No Placement)</span>
                 </div>
+              </div>
+            )}
+
+            <hr style={{ border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0' }} />
+
+            {/* Material Preview */}
+            <SectionHeader title="Preview" description="See the panel in its material colors, with every dot shown as a hole." />
+
+            <div className="setting-group" style={{ marginBottom: '16px' }}>
+              <label className="ios-switch-container">
+                <span style={{ fontWeight: 600 }}>Material Preview</span>
+                <span className="ios-switch">
+                  <input
+                    type="checkbox"
+                    checked={previewEnabled}
+                    onChange={e => setPreviewEnabled(e.target.checked)}
+                  />
+                  <span className="ios-switch-slider"></span>
+                </span>
+              </label>
+              {previewEnabled && debugMode && (
+                <div style={{ fontSize: '10px', color: '#64748b', fontStyle: 'italic', marginTop: '6px' }}>
+                  * Turn off Debug Mode to see the preview.
+                </div>
+              )}
+            </div>
+
+            {previewEnabled && (
+              <div style={{ display: 'flex', gap: '12px', marginBottom: '20px' }}>
+                <label style={{ flex: 1, fontSize: '11px', fontWeight: 600, color: '#334155', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  Panel Color
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <input type="color" value={previewPanelColor} onChange={e => setPreviewPanelColor(e.target.value)} style={{ width: '36px', height: '26px', padding: 0, border: '1px solid #cbd5e1', borderRadius: '4px', background: 'none', cursor: 'pointer' }} />
+                    <span style={{ fontWeight: 400, color: '#64748b' }}>{previewPanelColor}</span>
+                  </span>
+                </label>
+                <label style={{ flex: 1, fontSize: '11px', fontWeight: 600, color: '#334155', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  Hole Color
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <input type="color" value={previewHoleColor} onChange={e => setPreviewHoleColor(e.target.value)} style={{ width: '36px', height: '26px', padding: 0, border: '1px solid #cbd5e1', borderRadius: '4px', background: 'none', cursor: 'pointer' }} />
+                    <span style={{ fontWeight: 400, color: '#64748b' }}>{previewHoleColor}</span>
+                  </span>
+                </label>
               </div>
             )}
           </>

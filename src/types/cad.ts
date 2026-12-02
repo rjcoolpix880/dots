@@ -1,3 +1,4 @@
+import type { EquationPackingSettings } from '../utils/equationPacking';
 export type CharacterSize = 'sm' | 'med' | 'lg';
 export type CharacterCategory = 'letters_upper' | 'letters_lower' | 'greek' | 'numbers' | 'operators' | 'custom';
 
@@ -36,6 +37,7 @@ export interface PlacedEquationInstance {
   instanceId: string;
   equationId: string;
   origin: GridCell; // Grid location where the top-left of this equation is placed
+  packed?: boolean; // true when placed by the equation packing tool (cleared/replaced on repack)
 }
 
 export interface MainCanvasState {
@@ -63,7 +65,18 @@ export interface PackingState {
   fadeEnd: number;
   fadeSmoothness: number;
   fadeSeed: number;
+  previewEnabled?: boolean;
+  previewPanelColor?: string;
+  previewHoleColor?: string;
+  fadeEquationUnits?: boolean; // fade flips each Main Canvas equation as one unit
+  fadeLetterUnits?: boolean;   // fade flips each packed letter as one unit
+  eqFadeStart?: number;        // % from bottom where whole-equation flipping starts
+  eqFadeEnd?: number;
+  letterFadeStart?: number;    // % from bottom where whole-letter flipping starts
+  letterFadeEnd?: number;
+  fadeSoftness?: number; // 0 = hard flip; up to 1 = flipped dots blend size along the gradient
   selectedCategories: CharacterCategory[];
+  packingBorder?: number; // empty dots kept between packed characters and everything else (default 1)
   packedCharacters?: PlacedPackedCharacter[];
   packedBufferDots?: string[];
 }
@@ -77,6 +90,7 @@ export interface ProjectState {
   panelHeight?: number;
   unitSpacing?: number;
   packingState?: PackingState;
+  equationPacking?: EquationPackingSettings;
 }
 
 

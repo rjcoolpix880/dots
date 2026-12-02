@@ -6939,7 +6939,7 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
     },
     {
       "id": "eq_1796161037607",
-      "name": "Parity-Violating Asymmetry",
+      "name": "Parity-Violating Asymetry",
       "category": "",
       "characterInstances": [
         {
@@ -7851,156 +7851,337 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
   "mainCanvas": {
     "equationInstances": [
       {
-        "instanceId": "eq_inst_1796145290641_5c1z",
+        "instanceId": "eq_pack_1796228561945_0",
         "equationId": "eq_1796143301953",
         "origin": {
-          "col": 235,
-          "row": 107
-        }
+          "col": 236,
+          "row": 337
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796145701665_6t5m",
+        "instanceId": "eq_pack_1796228561945_1",
         "equationId": "eq_1796145331329",
         "origin": {
-          "col": 247,
-          "row": 131
-        }
+          "col": 249,
+          "row": 161
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796146061417_5gm4",
+        "instanceId": "eq_pack_1796228561945_2",
+        "equationId": "eq_1796153161933",
+        "origin": {
+          "col": 230,
+          "row": 204
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_3",
         "equationId": "eq_1796145762644",
         "origin": {
-          "col": 224,
-          "row": 151
-        }
+          "col": 239,
+          "row": 398
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796146474331_wq3a",
-        "equationId": "eq_1796146091577",
+        "instanceId": "eq_pack_1796228561945_4",
+        "equationId": "eq_1796161816516",
         "origin": {
-          "col": 233,
-          "row": 175
-        }
+          "col": 219,
+          "row": 260
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796146649331_rcox",
-        "equationId": "eq_1796146516897",
-        "origin": {
-          "col": 269,
-          "row": 193
-        }
-      },
-      {
-        "instanceId": "eq_inst_1796147257472_x8z9",
-        "equationId": "eq_1796146740965",
-        "origin": {
-          "col": 214,
-          "row": 189
-        }
-      },
-      {
-        "instanceId": "eq_inst_1796147542434_rrce",
+        "instanceId": "eq_pack_1796228561945_5",
         "equationId": "eq_1796147285776",
         "origin": {
           "col": 221,
-          "row": 216
-        }
+          "row": 295
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796147707800_jsy3",
-        "equationId": "eq_1796147645500",
+        "instanceId": "eq_pack_1796228561945_6",
+        "equationId": "eq_1796152778367",
         "origin": {
-          "col": 211,
-          "row": 236
-        }
+          "col": 224,
+          "row": 124
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796148494052_vt9y",
+        "instanceId": "eq_pack_1796228561945_7",
+        "equationId": "eq_1796161037607",
+        "origin": {
+          "col": 240,
+          "row": 100
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_8",
+        "equationId": "eq_1796146091577",
+        "origin": {
+          "col": 230,
+          "row": 381
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_9",
+        "equationId": "eq_1796152991386",
+        "origin": {
+          "col": 246,
+          "row": 369
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_10",
         "equationId": "eq_1796148232759",
         "origin": {
           "col": 263,
-          "row": 238
-        }
+          "row": 182
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796156804791_6qo8",
-        "equationId": "eq_1796152991386",
+        "instanceId": "eq_pack_1796228561945_11",
+        "equationId": "eq_1796161674830",
         "origin": {
-          "col": 227,
-          "row": 278
-        }
+          "col": 205,
+          "row": 244
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796156808811_5npf",
-        "equationId": "eq_1796152778367",
+        "instanceId": "eq_pack_1796228561945_12",
+        "equationId": "eq_1796146740965",
         "origin": {
-          "col": 221,
-          "row": 257
-        }
+          "col": 264,
+          "row": 234
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796156812310_4w74",
-        "equationId": "eq_1796153161933",
-        "origin": {
-          "col": 232,
-          "row": 300
-        }
-      },
-      {
-        "instanceId": "eq_inst_1796162099693_yn1d",
+        "instanceId": "eq_pack_1796228561945_13",
         "equationId": "eq_1796156896966",
         "origin": {
-          "col": 215,
-          "row": 325
-        }
+          "col": 211,
+          "row": 183
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796162103078_giov",
-        "equationId": "eq_1796161037607",
-        "origin": {
-          "col": 266,
-          "row": 319
-        }
-      },
-      {
-        "instanceId": "eq_inst_1796162105270_jn59",
+        "instanceId": "eq_pack_1796228561945_14",
         "equationId": "eq_1796161392070",
         "origin": {
-          "col": 216,
-          "row": 347
-        }
+          "col": 238,
+          "row": 216
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796162107679_cqpo",
+        "instanceId": "eq_pack_1796228561945_15",
         "equationId": "eq_1796161584919",
         "origin": {
           "col": 258,
-          "row": 344
-        }
+          "row": 306
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796162113190_jd1u",
-        "equationId": "eq_1796161674830",
+        "instanceId": "eq_pack_1796228561945_16",
+        "equationId": "eq_1796147645500",
         "origin": {
-          "col": 254,
-          "row": 361
-        }
+          "col": 220,
+          "row": 135
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796162117565_zvf9",
-        "equationId": "eq_1796161816516",
+        "instanceId": "eq_pack_1796228561945_17",
+        "equationId": "eq_1796146516897",
         "origin": {
-          "col": 231,
-          "row": 381
-        }
+          "col": 272,
+          "row": 275
+        },
+        "packed": true
       },
       {
-        "instanceId": "eq_inst_1796162478469_x8no",
-        "equationId": "eq_1796162177445",
+        "instanceId": "eq_pack_1796228561945_18",
+        "equationId": "eq_1796146516897",
+        "origin": {
+          "col": 279,
+          "row": 142
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_19",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 246,
+          "row": 269
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_20",
+        "equationId": "eq_1796146516897",
+        "origin": {
+          "col": 284,
+          "row": 99
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_21",
+        "equationId": "eq_1796161392070",
+        "origin": {
+          "col": 251,
+          "row": 137
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_22",
+        "equationId": "eq_1796147645500",
+        "origin": {
+          "col": 217,
+          "row": 225
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_23",
+        "equationId": "eq_1796146516897",
+        "origin": {
+          "col": 280,
+          "row": 352
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_24",
+        "equationId": "eq_1796147645500",
+        "origin": {
+          "col": 223,
+          "row": 281
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_25",
+        "equationId": "eq_1796146516897",
+        "origin": {
+          "col": 213,
+          "row": 350
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_26",
+        "equationId": "eq_1796146516897",
+        "origin": {
+          "col": 210,
+          "row": 395
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_27",
+        "equationId": "eq_1796147645500",
         "origin": {
           "col": 248,
-          "row": 397
-        }
+          "row": 315
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_28",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 254,
+          "row": 355
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_29",
+        "equationId": "eq_1796156896966",
+        "origin": {
+          "col": 214,
+          "row": 318
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_30",
+        "equationId": "eq_1796147645500",
+        "origin": {
+          "col": 268,
+          "row": 188
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_31",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 229,
+          "row": 146
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_32",
+        "equationId": "eq_1796156896966",
+        "origin": {
+          "col": 272,
+          "row": 215
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_33",
+        "equationId": "eq_1796147645500",
+        "origin": {
+          "col": 273,
+          "row": 112
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_34",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 244,
+          "row": 389
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_35",
+        "equationId": "eq_1796161584919",
+        "origin": {
+          "col": 218,
+          "row": 94
+        },
+        "packed": true
+      },
+      {
+        "instanceId": "eq_pack_1796228561945_36",
+        "equationId": "eq_1796161392070",
+        "origin": {
+          "col": 276,
+          "row": 391
+        },
+        "packed": true
       }
     ],
     "characterInstances": [],
@@ -8009,23 +8190,62 @@ export const DEFAULT_PROJECT_STATE: ProjectState = {
   "packingState": {
     "onDotSize": 24,
     "offDotSize": 8,
-    "packedDotSize": 18,
-    "randomPercent": 12,
-    "randomSeed": 1,
+    "packedDotSize": 16,
+    "randomPercent": 0,
+    "randomSeed": 163,
     "packingSeed": 1,
     "fadeEnabled": true,
-    "fadeStart": 30,
-    "fadeEnd": 68,
-    "fadeSmoothness": 30,
-    "fadeSeed": 42,
+    "fadeStart": 31,
+    "fadeEnd": 70,
+    "fadeSmoothness": 21,
+    "fadeSeed": 246,
+    "fadeSoftness": 0.5,
+    "fadeEquationUnits": true,
+    "fadeLetterUnits": false,
+    "eqFadeStart": 49,
+    "eqFadeEnd": 50,
+    "letterFadeStart": 42,
+    "letterFadeEnd": 87,
+    "previewEnabled": true,
+    "previewPanelColor": "#8c4a2f",
+    "previewHoleColor": "#ffffff",
     "selectedCategories": [
       "letters_upper",
       "letters_lower",
-      "greek",
       "numbers"
     ],
+    "packingBorder": 1,
     "packedCharacters": [],
     "packedBufferDots": []
   },
-  "unitSpacing": 32
+  "unitSpacing": 32,
+  "equationPacking": {
+    "borderDots": 2,
+    "sameEquationSpacing": 12,
+    "edgeMargin": 0,
+    "forceInside": true,
+    "seed": 220,
+    "maxUsesPerEquation": 6,
+    "selectedEquationIds": [
+      "eq_1796143301953",
+      "eq_1796145331329",
+      "eq_1796145762644",
+      "eq_1796146091577",
+      "eq_1796146516897",
+      "eq_1796146740965",
+      "eq_1796147285776",
+      "eq_1796147645500",
+      "eq_1796148232759",
+      "eq_1796152778367",
+      "eq_1796152991386",
+      "eq_1796153161933",
+      "eq_1796156896966",
+      "eq_1796161037607",
+      "eq_1796161392070",
+      "eq_1796161584919",
+      "eq_1796161674830",
+      "eq_1796161816516",
+      "eq_1796162177445"
+    ]
+  }
 };

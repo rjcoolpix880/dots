@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import type { CharacterBlock, EquationBlock, GridCell, MainCanvasState, PlacedEquationInstance } from '../types/cad';
 import { flattenEquation, flattenMainCanvas } from '../utils/blockUtils';
+import { computeBorderZone, equationTooLargeForPanel, getMainPanelCellBounds, packEquations } from '../utils/equationPacking';
+import type { EquationPackingSettings } from '../utils/equationPacking';
 import CanvasGrid from '../CanvasGrid';
 
 interface MainCanvasStepProps {
@@ -16,7 +18,43 @@ interface MainCanvasStepProps {
   unitSpacing?: number;
   onUpdatePanelBounds: (width: number, height: number) => void;
   onUpdateUnitSpacing?: (spacing: number) => void;
+  equationPacking: EquationPackingSettings;
+  onUpdateEquationPacking: (settings: EquationPackingSettings) => void;
 }
+
+// --- Step 4 (Space Packing) styled sidebar helpers ---
+const hrStyle: React.CSSProperties = { border: 0, borderTop: '1px solid #cbd5e1', margin: '20px 0', width: '100%' };
+
+const SectionHeader: React.FC<{ title: string; description: string }> = ({ title, description }) => (
+  <div style={{ marginBottom: '20px' }}>
+    <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 4px 0' }}>{title}</h2>
+    <p style={{ fontSize: '11px', color: '#64748b', margin: 0 }}>{description}</p>
+  </div>
+);
+
+const SliderSetting: React.FC<{
+  label: string;
+  min: number;
+  max: number;
+  value: number;
+  disabled?: boolean;
+  hint?: string;
+  onChange: (value: number) => void;
+}> = ({ label, min, max, value, disabled, hint, onChange }) => (
+  <div className="setting-group" style={{ marginBottom: '16px', opacity: disabled ? 0.5 : 1 }}>
+    <label style={{ fontSize: '11px', fontWeight: 600, display: 'block', marginBottom: '4px', color: '#334155' }}>{label}</label>
+    <input
+      type="range"
+      min={min}
+      max={max}
+      value={value}
+      disabled={disabled}
+      onChange={e => onChange(Number(e.target.value))}
+      style={{ width: '100%' }}
+    />
+    {hint && <div style={{ fontSize: '10px', color: '#64748b', marginTop: '2px' }}>{hint}</div>}
+  </div>
+);
 
 export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   characters,
@@ -27,7 +65,9 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   panelHeight,
   unitSpacing = 32,
   onUpdatePanelBounds,
-  onUpdateUnitSpacing
+  onUpdateUnitSpacing,
+  equationPacking,
+  onUpdateEquationPacking
 }) => {
   // Fast Lookup Maps
   const charactersMap = useMemo(() => {
@@ -51,7 +91,9 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
 
   // Panel boundary settings (passed from props)
   const [showPanelOutline, setShowPanelOutline] = useState(true);
-  const [renderBlocksBlack, setRenderBlocksBlack] = useState(false);
+  // Visual debug toggles
+  const [showBorderZones, setShowBorderZones] = useState(false);
+  const [colorByEquation, setColorByEquation] = useState(false);
 
   // Active floating equation stamp & block selection
   const [activeStampEquation, setActiveStampEquation] = useState<EquationBlock | null>(null);
@@ -168,8 +210,182 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
     return equations.filter(eq => eq.name.toLowerCase().includes(searchEquation.toLowerCase()));
   }, [equations, searchEquation]);
 
+  // ---- Equation usage counts (manual + packed) ----
+  const usageCounts = useMemo(() => {
+    const counts = new Map<string, { total: number; packed: number }>();
+    mainCanvasState.equationInstances.forEach(inst => {
+      const c = counts.get(inst.equationId) ?? { total: 0, packed: 0 };
+      c.total++;
+      if (inst.packed) c.packed++;
+      counts.set(inst.equationId, c);
+    });
+    return counts;
+  }, [mainCanvasState.equationInstances]);
+
+  // ---- Equation Packing ----
+  const panelCells = useMemo(() => getMainPanelCellBounds(panelWidth, panelHeight), [panelWidth, panelHeight]);
+
+  const selectedPackIds = useMemo(() => {
+    return new Set(equationPacking.selectedEquationIds ?? equations.map(e => e.id));
+  }, [equationPacking.selectedEquationIds, equations]);
+
+  const updatePacking = (patch: Partial<EquationPackingSettings>) => {
+    onUpdateEquationPacking({ ...equationPacking, ...patch });
+  };
+
+  const togglePackEquation = (id: string) => {
+    const next = new Set(selectedPackIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    updatePacking({ selectedEquationIds: equations.filter(e => next.has(e.id)).map(e => e.id) });
+  };
+
+  const tooLargeIds = useMemo(() => {
+    const margin = equationPacking.forceInside ? equationPacking.edgeMargin : 0;
+    const set = new Set<string>();
+    equations.forEach(eq => {
+      if (equationTooLargeForPanel(eq, charactersMap, panelCells, margin)) set.add(eq.id);
+    });
+    return set;
+  }, [equations, charactersMap, panelCells, equationPacking.edgeMargin, equationPacking.forceInside]);
+
+  const [packStatus, setPackStatus] = useState<string | null>(null);
+  const packedCount = useMemo(
+    () => mainCanvasState.equationInstances.filter(i => i.packed).length,
+    [mainCanvasState.equationInstances]
+  );
+
+  const handleRunEquationPacking = () => {
+    const keptInstances = mainCanvasState.equationInstances.filter(i => !i.packed);
+    const baseState: MainCanvasState = { ...mainCanvasState, equationInstances: keptInstances };
+    const obstacleDots = flattenMainCanvas(baseState, equationsMap, charactersMap);
+    const toPack = equations.filter(e => selectedPackIds.has(e.id));
+    if (toPack.length === 0) {
+      setPackStatus('Select at least one equation to pack.');
+      return;
+    }
+    const t0 = performance.now();
+    const existingInstances = keptInstances.flatMap(inst => {
+      const eq = equationsMap.get(inst.equationId);
+      return eq ? [{ equationId: inst.equationId, dots: flattenEquation(eq, charactersMap, inst.origin) }] : [];
+    });
+    const result = packEquations({ equations: toPack, charactersMap, obstacleDots, existingInstances, panel: panelCells, settings: equationPacking });
+    const ms = Math.round(performance.now() - t0);
+    const stamp = Date.now();
+    const newInstances: PlacedEquationInstance[] = result.placements.map((p, i) => ({
+      instanceId: `eq_pack_${stamp}_${i}`,
+      equationId: p.equationId,
+      origin: p.origin,
+      packed: true
+    }));
+    onUpdateMainCanvas({ ...baseState, equationInstances: [...keptInstances, ...newInstances] });
+    setSelectedBlockIds(new Set());
+    const missed = result.unplacedIds.length;
+    setPackStatus(
+      `Packed ${newInstances.length} equation${newInstances.length === 1 ? '' : 's'} in ${ms} ms` +
+      (missed > 0 ? ` • ${missed} selected did not fit` : '')
+    );
+  };
+
+  const handleClearPackedEquations = () => {
+    onUpdateMainCanvas({
+      ...mainCanvasState,
+      equationInstances: mainCanvasState.equationInstances.filter(i => !i.packed)
+    });
+    setSelectedBlockIds(new Set());
+    setPackStatus(null);
+  };
+
+  // Stable, distinct color per equation (by its order in the equation library)
+  const equationColors = useMemo(() => {
+    const map = new Map<string, string>();
+    equations.forEach((eq, i) => {
+      const hue = Math.round((i * 137.508) % 360);
+      const light = i % 2 === 0 ? 42 : 55;
+      map.set(eq.id, `hsl(${hue}, 78%, ${light}%)`);
+    });
+    return map;
+  }, [equations]);
+
+  const equationDotColors = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!colorByEquation) return map;
+    mainCanvasState.equationInstances.forEach((inst, i) => {
+      const color = equationColors.get(inst.equationId);
+      if (!color) return;
+      placedBlocks[i]?.dots.forEach(k => map.set(k, color));
+    });
+    return map;
+  }, [colorByEquation, mainCanvasState.equationInstances, placedBlocks, equationColors]);
+
+  const borderZoneDots = useMemo(() => {
+    if (!showBorderZones) return new Set<string>();
+    return computeBorderZone(flattenedDots, equationPacking.borderDots);
+  }, [showBorderZones, flattenedDots, equationPacking.borderDots]);
+
   return (
     <div className="step-container main-canvas-step">
+      {/* Left Sidebar: Equation Stamp Library (same layout as Step 2) */}
+      <aside className="step-sidebar">
+        <div className="sidebar-header">
+          <h3>Equation Stamps</h3>
+        </div>
+        <p className="palette-help" style={{ marginTop: '-6px' }}>
+          Click an equation to activate the floating grid stamp. The number is how many times it's placed on the panel.
+        </p>
+
+        <div className="sidebar-search">
+          <input
+            type="text"
+            placeholder="Search equations..."
+            value={searchEquation}
+            onChange={e => setSearchEquation(e.target.value)}
+            className="search-input"
+          />
+        </div>
+
+        <div className="library-grid">
+          {filteredEquations.map(eq => {
+            const isActive = activeStampEquation?.id === eq.id;
+            const usage = usageCounts.get(eq.id);
+            const count = usage?.total ?? 0;
+            return (
+              <div
+                key={eq.id}
+                className={`library-card ${isActive ? 'selected' : ''}`}
+                onClick={() => {
+                  if (isActive) setActiveStampEquation(null);
+                  else setActiveStampEquation(eq);
+                }}
+                title={eq.name}
+              >
+                <div className="card-info">
+                  <div className="card-title-row">
+                    {colorByEquation && (
+                      <span className="eq-color-swatch" style={{ background: equationColors.get(eq.id) }} />
+                    )}
+                    <span className="card-name">{eq.name}</span>
+                    <span className="category-badge">{eq.category}</span>
+                  </div>
+                  <span className="card-meta">
+                    {eq.characterInstances.length} blocks • {eq.manualDots.length} manual dots
+                  </span>
+                </div>
+                <span
+                  className={`usage-count ${count > 0 ? 'used' : ''}`}
+                  title={count === 0 ? 'Not placed on panel' : `Placed ${count}× (${usage?.packed ?? 0} by packing)`}
+                >
+                  {count}
+                </span>
+              </div>
+            );
+          })}
+          {filteredEquations.length === 0 && (
+            <div className="empty-state">No equations created yet. Create one in Step 2.</div>
+          )}
+        </div>
+      </aside>
+
       {/* Main Workspace: Canvas */}
       <main className="step-workspace">
         <div className="editor-toolbar">
@@ -188,46 +404,6 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
           </div>
         </div>
 
-        {/* Placed Equation Blocks Tray */}
-        {mainCanvasState.equationInstances.length > 0 && (
-          <div className="placed-blocks-bar">
-            <span className="tray-label">Placed Equation Blocks (Dark Green - Drag to Move, Del to Remove):</span>
-            <div className="placed-blocks-list">
-              {mainCanvasState.equationInstances.map((inst) => {
-                const eqBlock = equationsMap.get(inst.equationId);
-                const isSelected = selectedBlockIds.has(inst.instanceId);
-                return (
-                  <div
-                    key={inst.instanceId}
-                    className={`placed-block-tag block-green ${isSelected ? 'selected-tag' : ''}`}
-                    onClick={(e) => {
-                      if (e.shiftKey || e.ctrlKey || e.metaKey) {
-                        setSelectedBlockIds(prev => {
-                          const next = new Set(prev);
-                          if (next.has(inst.instanceId)) next.delete(inst.instanceId);
-                          else next.add(inst.instanceId);
-                          return next;
-                        });
-                      } else {
-                        setSelectedBlockIds(new Set([inst.instanceId]));
-                      }
-                    }}
-                  >
-                    <span>{eqBlock ? eqBlock.name : 'Unknown Equation'} @ ({inst.origin.col},{inst.origin.row})</span>
-                    <button className="remove-tag-btn" onClick={(e) => {
-                      e.stopPropagation();
-                      handleBlocksDelete(new Set([inst.instanceId]));
-                    }}>✕</button>
-                  </div>
-                );
-              })}
-            </div>
-            <button className="btn outline-xs danger" onClick={() => onUpdateMainCanvas({ ...mainCanvasState, equationInstances: [] })}>
-              Clear Panel
-            </button>
-          </div>
-        )}
-
         <div className="canvas-wrapper">
           <CanvasGrid
             onDotSize={onDotSize}
@@ -245,7 +421,10 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
             onSelectBlocks={setSelectedBlockIds}
             onBlocksMove={handleBlocksMove}
             onBlocksDelete={handleBlocksDelete}
-            renderBlocksBlack={renderBlocksBlack}
+            renderBlocksBlack
+            disableManualDots
+            dotColorOverrides={colorByEquation ? equationDotColors : undefined}
+            highlightDots={showBorderZones ? borderZoneDots : undefined}
             onDotsChange={handleDotsChange}
             onPatternCopied={() => {}}
             importPayload={{ dots: Array.from(flattenedDots) }}
@@ -254,7 +433,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
       </main>
 
       {/* Right Sidebar: Panel Settings & Equation Stamp Palette */}
-      <aside className="step-palette">
+      <aside className="step-palette" style={{ width: '300px', gap: 0, borderLeft: '1px solid #cbd5e1', padding: '20px', background: '#f8fafc' }}>
         {/* Collapsible Panel Settings Section */}
         <div className="palette-header collapsible-header" onClick={() => setIsSettingsOpen(!isSettingsOpen)}>
           <h3 className="collapsible-title">
@@ -326,14 +505,6 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
                 />
                 Show Panel Light Grey Outline
               </label>
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={renderBlocksBlack}
-                  onChange={e => setRenderBlocksBlack(e.target.checked)}
-                />
-                Render Placed Blocks as Black Dots (Preview Graphic)
-              </label>
             </div>
 
             <div className="setting-group">
@@ -360,50 +531,138 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
           </div>
         )}
 
-        {/* Equation Stamp Palette Section */}
-        <div className="palette-header">
-          <h3>Equation Stamp Palette</h3>
-          <p className="palette-help">Click an equation block to activate floating grid stamp</p>
-        </div>
+        {/* Equation Packing Section (styled to match Step 4 Space Packing) */}
+        <hr style={hrStyle} />
+        <SectionHeader title="Equation Packing" description="Fill open panel space with the selected equations, keeping a dot border between them." />
 
-        <div className="sidebar-search">
-          <input
-            type="text"
-            placeholder="Search equations..."
-            value={searchEquation}
-            onChange={e => setSearchEquation(e.target.value)}
-            className="search-input"
-          />
-        </div>
+        <SliderSetting
+          label={`Border Between Equations: ${equationPacking.borderDots} dot${equationPacking.borderDots === 1 ? '' : 's'}`}
+          min={0} max={10} value={equationPacking.borderDots}
+          onChange={v => updatePacking({ borderDots: v })}
+        />
 
-        <div className="palette-grid">
-          {filteredEquations.map(eq => {
-            const isActive = activeStampEquation?.id === eq.id;
-            return (
-              <div
-                key={eq.id}
-                className={`palette-card equation-palette-card ${isActive ? 'active-stamp' : ''}`}
-                onClick={() => {
-                  if (isActive) setActiveStampEquation(null);
-                  else setActiveStampEquation(eq);
-                }}
-              >
-                <div className="card-title-row">
-                  <span className="card-name">{eq.name}</span>
-                  <span className="category-badge">{eq.category}</span>
-                </div>
-                <span className="card-meta">
-                  {eq.characterInstances.length} blocks • {eq.manualDots.length} manual dots
-                </span>
-                <button className={`btn stamp-btn ${isActive ? 'primary' : ''}`}>
-                  {isActive ? 'Active Stamp' : '+ Select Stamp'}
-                </button>
-              </div>
-            );
-          })}
-          {filteredEquations.length === 0 && (
-            <div className="empty-state">No equations created yet. Create one in Step 2.</div>
+        <SliderSetting
+          label={`Same-Equation Spacing: ${equationPacking.sameEquationSpacing ?? 0 ? `${equationPacking.sameEquationSpacing} dots` : 'off'}`}
+          min={0} max={20} value={equationPacking.sameEquationSpacing ?? 0}
+          hint="Minimum gap between copies of the same equation."
+          onChange={v => updatePacking({ sameEquationSpacing: v })}
+        />
+
+        <SliderSetting
+          label={`Max Times Each Equation Is Used: ${equationPacking.maxUsesPerEquation === 0 ? 'no limit' : equationPacking.maxUsesPerEquation}`}
+          min={0} max={20} value={Math.min(20, equationPacking.maxUsesPerEquation)}
+          onChange={v => updatePacking({ maxUsesPerEquation: v })}
+        />
+
+        <div className="setting-group" style={{ marginBottom: '16px' }}>
+          <label className="ios-switch-container">
+            <span style={{ fontSize: '12px' }}>Keep equations fully inside panel</span>
+            <span className="ios-switch">
+              <input
+                type="checkbox"
+                checked={equationPacking.forceInside}
+                onChange={e => updatePacking({ forceInside: e.target.checked })}
+              />
+              <span className="ios-switch-slider"></span>
+            </span>
+          </label>
+          {!equationPacking.forceInside && (
+            <div style={{ fontSize: '10px', color: '#64748b', fontStyle: 'italic', marginTop: '6px' }}>
+              * Fills fully-inside spots first, then lets equations hang off the edges (at least half their dots inside).
+            </div>
           )}
+        </div>
+
+        <SliderSetting
+          label={`Edge Margin: ${equationPacking.edgeMargin} dot${equationPacking.edgeMargin === 1 ? '' : 's'}`}
+          min={0} max={10} value={Math.min(10, equationPacking.edgeMargin)}
+          disabled={!equationPacking.forceInside}
+          onChange={v => updatePacking({ edgeMargin: v })}
+        />
+
+        <SliderSetting
+          label={`Equation Packing Seed: ${equationPacking.seed}`}
+          min={1} max={1000} value={equationPacking.seed}
+          onChange={v => updatePacking({ seed: v })}
+        />
+
+        <div className="setting-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '12px' }}>
+          <button
+            className="btn primary"
+            style={{ width: '100%', justifyContent: 'center', background: '#3b82f6' }}
+            onClick={handleRunEquationPacking}
+          >
+            {packedCount > 0 ? 'Repack Equations' : 'Run Equation Packing'}
+          </button>
+          <button
+            className="btn outline"
+            style={{ width: '100%', justifyContent: 'center', background: 'transparent', border: '1px solid #cbd5e1', color: '#dc2626' }}
+            disabled={packedCount === 0}
+            onClick={handleClearPackedEquations}
+          >
+            Clear Packed Equations
+          </button>
+        </div>
+        {(packStatus || packedCount > 0) && (
+          <div className="pack-status" style={{ marginBottom: '4px' }}>{packStatus ?? `${packedCount} packed equations on panel`}</div>
+        )}
+
+        <hr style={hrStyle} />
+
+        {/* Visual Debug */}
+        <SectionHeader title="Visual Debug" description="Preview the packing border and see how often each equation repeats." />
+
+        <div className="setting-group" style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
+          <label className="ios-switch-container">
+            <span style={{ fontSize: '12px' }}>Show border zones</span>
+            <span className="ios-switch">
+              <input type="checkbox" checked={showBorderZones} onChange={e => setShowBorderZones(e.target.checked)} />
+              <span className="ios-switch-slider"></span>
+            </span>
+          </label>
+          <label className="ios-switch-container">
+            <span style={{ fontSize: '12px' }}>Color each equation</span>
+            <span className="ios-switch">
+              <input type="checkbox" checked={colorByEquation} onChange={e => setColorByEquation(e.target.checked)} />
+              <span className="ios-switch-slider"></span>
+            </span>
+          </label>
+        </div>
+
+        {showBorderZones && (
+          <div style={{ background: '#f1f5f9', borderRadius: '8px', padding: '12px', marginBottom: '16px', fontSize: '11px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#d1d5db', flexShrink: 0 }}></div>
+            <span>Buffer Boundary ({equationPacking.borderDots}-dot border, no placement)</span>
+          </div>
+        )}
+
+        <hr style={hrStyle} />
+
+        {/* Equation selection */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>
+            Pack Equation Set ({selectedPackIds.size}/{equations.length}):
+          </label>
+          <span style={{ display: 'flex', gap: '4px' }}>
+            <button className="pill-btn" onClick={() => updatePacking({ selectedEquationIds: equations.map(e => e.id) })}>All</button>
+            <button className="pill-btn" onClick={() => updatePacking({ selectedEquationIds: [] })}>None</button>
+          </span>
+        </div>
+
+        <div className="pack-select-list">
+          {equations.map(eq => (
+            <label key={eq.id} className="pack-select-item" title={eq.name}>
+              <input
+                type="checkbox"
+                checked={selectedPackIds.has(eq.id)}
+                onChange={() => togglePackEquation(eq.id)}
+              />
+              {colorByEquation && <span className="eq-color-swatch" style={{ background: equationColors.get(eq.id), marginTop: '2px' }} />}
+              <span className="pack-select-name">{eq.name}</span>
+              <span className={`usage-count small ${(usageCounts.get(eq.id)?.total ?? 0) > 0 ? 'used' : ''}`}>{usageCounts.get(eq.id)?.total ?? 0}</span>
+              {tooLargeIds.has(eq.id) && <span className="too-large-badge" title="Too large to fit inside the panel">too big</span>}
+            </label>
+          ))}
         </div>
       </aside>
     </div>

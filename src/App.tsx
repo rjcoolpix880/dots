@@ -7,7 +7,9 @@ import { MainCanvasStep } from './components/MainCanvasStep';
 import { PackingStep } from './components/PackingStep';
 import type { CharacterBlock, EquationBlock, MainCanvasState, PackingState, ProjectState } from './types/cad';
 import { createInitialProjectState, exportDotPatternJson, exportProjectJson, importProjectJson, loadProjectFromStorage, saveProjectToStorage } from './utils/storage';
-import { flattenMainCanvas } from './utils/blockUtils';
+import { flattenEquation, flattenMainCanvas } from './utils/blockUtils';
+import { DEFAULT_EQUATION_PACKING } from './utils/equationPacking';
+import type { EquationPackingSettings } from './utils/equationPacking';
 import './App.css';
 
 export default function App() {
@@ -39,6 +41,14 @@ export default function App() {
   const resolvedDots = useMemo(() => {
     return flattenMainCanvas(projectState.mainCanvas, equationsMap, charactersMap);
   }, [projectState.mainCanvas, equationsMap, charactersMap]);
+
+  // Dots of each placed equation instance (used by Step 4 to fade equations as whole units)
+  const equationUnitDots = useMemo(() => {
+    return projectState.mainCanvas.equationInstances.flatMap(inst => {
+      const eq = equationsMap.get(inst.equationId);
+      return eq ? [Array.from(flattenEquation(eq, charactersMap, inst.origin))] : [];
+    });
+  }, [projectState.mainCanvas.equationInstances, equationsMap, charactersMap]);
 
   // Character CRUD
   const handleSaveCharacter = (char: CharacterBlock) => {
@@ -129,6 +139,13 @@ export default function App() {
     setProjectState(prev => ({
       ...prev,
       packingState: newPackingState
+    }));
+  }, []);
+
+  const handleUpdateEquationPacking = useCallback((settings: EquationPackingSettings) => {
+    setProjectState(prev => ({
+      ...prev,
+      equationPacking: settings
     }));
   }, []);
 
@@ -233,6 +250,8 @@ export default function App() {
           unitSpacing={projectState.unitSpacing ?? 32}
           onUpdatePanelBounds={handleUpdatePanelBounds}
           onUpdateUnitSpacing={handleUpdateUnitSpacing}
+          equationPacking={{ ...DEFAULT_EQUATION_PACKING, ...projectState.equationPacking }}
+          onUpdateEquationPacking={handleUpdateEquationPacking}
         />
       )}
 
@@ -240,6 +259,7 @@ export default function App() {
         <PackingStep
           characters={projectState.characters}
           resolvedDots={resolvedDots}
+          equationUnitDots={equationUnitDots}
           panelWidth={projectState.panelWidth ?? 96}
           panelHeight={projectState.panelHeight ?? 280}
           unitSpacing={projectState.unitSpacing ?? 32}
