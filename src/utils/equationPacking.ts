@@ -28,12 +28,17 @@ export interface PanelCellBounds {
   maxRow: number;
 }
 
-/** Matches the panel rectangle CanvasGrid draws on the 500×500 main canvas. */
+/**
+ * Panel cells on the 500×500 main canvas, centered.
+ * The first row is always odd so the hex stagger starts the same way at every panel height
+ * (the CAD side reads rows by index).
+ */
 export const getMainPanelCellBounds = (panelWidth: number, panelHeight: number, gridSize = 500): PanelCellBounds => {
   const cols = Math.max(1, Math.round(panelWidth));
   const rows = Math.max(1, Math.round(panelHeight / (Math.sqrt(3) / 2)));
   const minCol = Math.max(0, Math.round((gridSize - cols) / 2));
-  const minRow = Math.max(0, Math.round((gridSize - rows) / 2));
+  let minRow = Math.max(0, Math.round((gridSize - rows) / 2));
+  if (minRow > 0 && minRow % 2 === 0) minRow -= 1;
   return { minCol, maxCol: minCol + cols - 1, minRow, maxRow: minRow + rows - 1 };
 };
 

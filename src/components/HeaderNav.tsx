@@ -7,7 +7,7 @@ interface HeaderNavProps {
   onSelectStep: (step: AppStep) => void;
   projectState: ProjectState;
   resolvedDotsCount: number;
-  onExportLaserJson: () => void;
+  onRenamePanel: (name: string) => void;
   onExportProjectJson: () => void;
   onImportProjectJson: () => void;
   onResetPresets: () => void;
@@ -18,7 +18,7 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   onSelectStep,
   projectState,
   resolvedDotsCount,
-  onExportLaserJson,
+  onRenamePanel,
   onExportProjectJson,
   onImportProjectJson,
   onResetPresets
@@ -80,12 +80,18 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
       </nav>
 
       <div className="nav-actions">
-        <button className="nav-action-btn primary" onClick={onExportLaserJson} title="Export flat ON dots for laser cutting">
-          ⚡ Export Laser JSON
-        </button>
+        <input
+          type="text"
+          className="text-input panel-name-input"
+          value={projectState.panelName}
+          onChange={e => onRenamePanel(e.target.value)}
+          placeholder="Panel name"
+          aria-label="Panel name"
+          title="Saved in the project and used as the file name"
+        />
 
         <div className="action-dropdown">
-          <button className="nav-action-btn outline" onClick={onExportProjectJson} title="Download full CAD Project (.dots.json)">
+          <button className="nav-action-btn outline" onClick={onExportProjectJson} title="Download the project file (every setting, plus the hole sizes for Grasshopper)">
             💾 Save Project
           </button>
           <button className="nav-action-btn outline" onClick={onImportProjectJson} title="Open CAD Project file">

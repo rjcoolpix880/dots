@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import type { CharacterBlock, CharacterCategory, CharacterSize } from '../types/cad';
 import { MiniCharacterPreview } from './MiniCharacterPreview';
+import { useUnsavedEdit, useViewState } from '../utils/viewState';
 import CanvasGrid from '../CanvasGrid';
 import { computeCharacterBoundingBox } from '../utils/blockUtils';
 
@@ -18,8 +19,9 @@ export const CharacterStep: React.FC<CharacterStepProps> = ({
   onDuplicateCharacter
 }) => {
   // Currently editing character state
+  const [selectedId, setSelectedId] = useViewState('characters.selectedId');
   const [editingCharacter, setEditingCharacter] = useState<CharacterBlock>(() => {
-    return characters.length > 0 ? characters[0] : {
+    return characters.length > 0 ? characters.find(c => c.id === selectedId) ?? characters[0] : {
       id: 'custom_' + Date.now(),
       name: 'New Char',
       size: 'med',
@@ -37,9 +39,9 @@ export const CharacterStep: React.FC<CharacterStepProps> = ({
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   // Filters for character library
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
-  const [selectedSizeFilter, setSelectedSizeFilter] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useViewState('characters.search');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useViewState('characters.category');
+  const [selectedSizeFilter, setSelectedSizeFilter] = useViewState('characters.size');
 
   // Trigger states for CanvasGrid inside character editor
   const [triggerUndo, setTriggerUndo] = useState(0);
@@ -47,11 +49,21 @@ export const CharacterStep: React.FC<CharacterStepProps> = ({
   const [triggerClear, setTriggerClear] = useState(0);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  const [importPayload, setImportPayload] = useState<{ dots: string[]; id: number } | null>(null);
+  const [importPayload, setImportPayload] = useState<{ dots: string[]; id: number } | null>(() => ({ dots: editingCharacter.dots, id: 0 }));
+
+  const isDirty = useMemo(() => (
+    charName !== editingCharacter.name
+    || charSize !== editingCharacter.size
+    || charCategory !== editingCharacter.category
+    || currentDots.size !== new Set(editingCharacter.dots).size
+    || editingCharacter.dots.some(k => !currentDots.has(k))
+  ), [editingCharacter, charName, charSize, charCategory, currentDots]);
+  useUnsavedEdit('character', charName, isDirty);
 
   // Sync state when choosing a character from the library list
   const handleSelectCharacter = (char: CharacterBlock) => {
     setEditingCharacter(char);
+    setSelectedId(char.id);
     setCharName(char.name);
     setCharSize(char.size);
     setCharCategory(char.category);
@@ -266,6 +278,7 @@ export const CharacterStep: React.FC<CharacterStepProps> = ({
 
         <div className="canvas-wrapper">
           <CanvasGrid
+            cameraKey="characters"
             onDotSize={24}
             offDotSize={8}
             randomPercent={0}

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { getMainPanelCellBounds } from './utils/equationPacking';
+import { fitCamera, useViewContext } from './utils/viewState';
 
 // --- Constants & Types ---
 
@@ -17,6 +19,7 @@ export interface PlacedBlockInfo {
 }
 
 interface CanvasGridProps {
+  cameraKey: string; // name this canvas's pan/zoom is saved under
   onDotSize: number;
   offDotSize: number;
   randomPercent: number;
@@ -145,6 +148,7 @@ function generateBlueNoiseTile(seed: number): Float32Array {
 }
 
 export default function CanvasGrid({
+  cameraKey,
   onDotSize,
   offDotSize,
   randomPercent,
@@ -226,7 +230,17 @@ export default function CanvasGrid({
 
   // State for rendering and interaction
   const [onDots, setOnDots] = useState<Set<string>>(new Set());
-  const [transform, setTransform] = useState({ x: 0, y: 0, scale: 1 });
+  const { getCamera, setCamera } = useViewContext();
+  const [transform, setTransform] = useState(() => {
+    const saved = getCamera(cameraKey);
+    return saved ? fitCamera(saved, window.innerWidth, window.innerHeight) : { x: 0, y: 0, scale: 1 };
+  });
+
+  // Remember pan/zoom so it is saved with the project
+  useEffect(() => {
+    if (transform.x === 0 && transform.y === 0 && transform.scale === 1) return;
+    setCamera(cameraKey, { ...transform, canvasWidth: window.innerWidth, canvasHeight: window.innerHeight });
+  }, [transform, cameraKey, setCamera]);
   
   // Interaction refs
   const isPanning = useRef(false);
@@ -967,13 +981,7 @@ export default function CanvasGrid({
     if (panelBounds && panelBounds.visible) {
       const pWidth = panelBounds.width;
       const pHeight = panelBounds.height;
-      const gridColsCount = Math.max(1, Math.round(pWidth));
-      const gridRowsCount = Math.max(1, Math.round(pHeight / (Math.sqrt(3) / 2)));
-
-      const startC = Math.max(0, Math.round((GRID_COLS - gridColsCount) / 2));
-      const startR = Math.max(0, Math.round((GRID_ROWS - gridRowsCount) / 2));
-      const endC = startC + gridColsCount - 1;
-      const endR = startR + gridRowsCount - 1;
+      const { minCol: startC, maxCol: endC, minRow: startR, maxRow: endR } = getMainPanelCellBounds(pWidth, pHeight, GRID_COLS);
 
       const topLeftWorld = getCellToWorld(startC, startR);
       const botRightWorld = getCellToWorld(endC, endR);
@@ -990,7 +998,7 @@ export default function CanvasGrid({
       ctx.font = '12px Inter, sans-serif';
       ctx.fillStyle = '#64748b';
       ctx.fillText(
-        `PANEL BOUNDS: ${pWidth} × ${pHeight} units (${gridColsCount} cols × ${gridRowsCount} rows)`,
+        `PANEL BOUNDS: ${pWidth} × ${pHeight} units (${endC - startC + 1} cols × ${endR - startR + 1} rows)`,
         topLeftWorld.x - SPACING_X / 2 + 6,
         topLeftWorld.y - SPACING_Y / 2 - 8
       );

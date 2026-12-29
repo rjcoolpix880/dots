@@ -6,23 +6,62 @@ import { EquationStep } from './components/EquationStep';
 import { MainCanvasStep } from './components/MainCanvasStep';
 import { PackingStep } from './components/PackingStep';
 import type { CharacterBlock, EquationBlock, MainCanvasState, PackingState, ProjectState } from './types/cad';
-import { createInitialProjectState, exportDotPatternJson, exportProjectJson, importProjectJson, loadProjectFromStorage, saveProjectToStorage } from './utils/storage';
+import { createInitialProjectState, exportProjectJson, loadProjectFromStorage, parseProject, saveProjectToStorage } from './utils/storage';
+import { ViewContext } from './utils/viewState';
+import type { EditorKind, ViewContextValue, ViewSettings } from './utils/viewState';
 import { flattenEquation, flattenMainCanvas } from './utils/blockUtils';
-import { DEFAULT_EQUATION_PACKING } from './utils/equationPacking';
 import type { EquationPackingSettings } from './utils/equationPacking';
 import './App.css';
 
 export default function App() {
   const [projectState, setProjectState] = useState<ProjectState>(() => loadProjectFromStorage());
-  const [activeStep, setActiveStep] = useState<AppStep>('step1_characters');
+  // Changes whenever a whole project is loaded, so every step starts fresh from the loaded values
+  const [loadId, setLoadId] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const packingExportRef = useRef<(() => void) | null>(null);
+  // Pan/zoom changes on every mouse move, so it is kept out of React state and merged in when saving
+  const camerasRef = useRef(projectState.cameras);
+  const unsavedEditsRef = useRef<Partial<Record<EditorKind, string>>>({});
 
-  // Auto-save project to localStorage on state changes
+  const projectRef = useRef(projectState);
   useEffect(() => {
-    saveProjectToStorage(projectState);
+    projectRef.current = projectState;
   }, [projectState]);
+  const getFullProject = useCallback((): ProjectState => ({ ...projectRef.current, cameras: camerasRef.current }), []);
+
+  // Auto-save to localStorage shortly after a change, and when the page closes
+  useEffect(() => {
+    const timer = setTimeout(() => saveProjectToStorage(getFullProject()), 400);
+    return () => clearTimeout(timer);
+  }, [projectState, getFullProject]);
+  useEffect(() => {
+    const flush = () => saveProjectToStorage(getFullProject());
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, [getFullProject]);
+
+  const setView = useCallback(<K extends keyof ViewSettings>(key: K, value: ViewSettings[K]) => {
+    setProjectState(prev => ({ ...prev, view: { ...prev.view, [key]: value } }));
+  }, []);
+
+  const viewContext = useMemo<ViewContextValue>(() => ({
+    view: projectState.view,
+    setView,
+    getCamera: key => camerasRef.current[key],
+    setCamera: (key, camera) => { camerasRef.current = { ...camerasRef.current, [key]: camera }; },
+    reportUnsavedEdit: (kind, name) => {
+      if (name === null) delete unsavedEditsRef.current[kind];
+      else unsavedEditsRef.current[kind] = name;
+    }
+  }), [projectState.view, setView]);
+
+  const activeStep = projectState.view.activeStep as AppStep;
+
+  const replaceProject = (next: ProjectState) => {
+    camerasRef.current = next.cameras;
+    setProjectState(next);
+    setLoadId(id => id + 1);
+  };
 
   // Fast Lookup Maps
   const charactersMap = useMemo(() => {
@@ -121,6 +160,9 @@ export default function App() {
   };
 
   const handleUpdatePanelBounds = (width: number, height: number) => {
+    // Let Step 4 re-center on the resized panel
+    const { packing: _packing, ...otherCameras } = camerasRef.current;
+    camerasRef.current = otherCameras;
     setProjectState(prev => ({
       ...prev,
       panelWidth: width,
@@ -149,21 +191,13 @@ export default function App() {
     }));
   }, []);
 
-  const registerPackingExportCallback = useCallback((cb: () => void) => {
-    packingExportRef.current = cb;
-  }, []);
-
-  // Global Export / Import
-  const handleExportLaserJson = () => {
-    if (activeStep === 'step4_packing' && packingExportRef.current) {
-      packingExportRef.current();
-    } else {
-      exportDotPatternJson(Array.from(resolvedDots), 'hex-grid-pattern.json', 24, projectState.unitSpacing ?? 32);
-    }
-  };
-
+  // Project save / open
   const handleExportProjectJson = () => {
-    exportProjectJson(projectState);
+    const edits = Object.entries(unsavedEditsRef.current).map(([kind, name]) => `the ${kind} "${name}"`);
+    if (edits.length > 0 && !confirm(
+      `Your latest changes to ${edits.join(' and ')} have not been saved to the library, so they will not be in the project file.\n\nSave the project without them?`
+    )) return;
+    exportProjectJson(getFullProject());
   };
 
   const handleImportProjectClick = () => {
@@ -176,9 +210,15 @@ export default function App() {
     const file = e.target.files?.[0];
     if (file) {
       try {
-        const loadedState = await importProjectJson(file);
-        setProjectState(loadedState);
-        alert('CAD Project imported successfully!');
+        const { state, holeCount, mismatchedHoles } = parseProject(await file.text());
+        replaceProject(state);
+        if (holeCount === null) {
+          alert('Project opened. This is an older file without saved hole sizes. Save it once to add them.');
+        } else if (mismatchedHoles > 0) {
+          alert(`Warning: ${mismatchedHoles.toLocaleString()} of ${holeCount.toLocaleString()} holes do not match the sizes saved in this file. Check the panel before fabricating.`);
+        } else {
+          alert(`Project opened. All ${holeCount.toLocaleString()} holes match the saved file.`);
+        }
       } catch (err) {
         console.error('Import failed', err);
         alert('Failed to import project file. Make sure it is a valid .dots.json file.');
@@ -188,20 +228,21 @@ export default function App() {
   };
 
   const handleResetPresets = () => {
-    if (confirm('Reset to default preset characters and clear custom equations?')) {
-      setProjectState(createInitialProjectState());
+    if (confirm('Reset to the default project? This replaces everything on screen.')) {
+      replaceProject(createInitialProjectState());
     }
   };
 
   return (
+    <ViewContext.Provider value={viewContext}>
     <div className="app-container">
       {/* Top Header Navigation */}
       <HeaderNav
         activeStep={activeStep}
-        onSelectStep={setActiveStep}
+        onSelectStep={step => setView('activeStep', step)}
         projectState={projectState}
         resolvedDotsCount={resolvedDots.size}
-        onExportLaserJson={handleExportLaserJson}
+        onRenamePanel={name => setProjectState(prev => ({ ...prev, panelName: name }))}
         onExportProjectJson={handleExportProjectJson}
         onImportProjectJson={handleImportProjectClick}
         onResetPresets={handleResetPresets}
@@ -219,6 +260,7 @@ export default function App() {
       {/* Step Views */}
       {activeStep === 'step1_characters' && (
         <CharacterStep
+          key={loadId}
           characters={projectState.characters}
           onSaveCharacter={handleSaveCharacter}
           onDeleteCharacter={handleDeleteCharacter}
@@ -228,6 +270,7 @@ export default function App() {
 
       {activeStep === 'step2_equations' && (
         <EquationStep
+          key={loadId}
           characters={projectState.characters}
           equations={projectState.equations}
           onSaveEquation={handleSaveEquation}
@@ -238,39 +281,38 @@ export default function App() {
 
       {activeStep === 'step3_main' && (
         <MainCanvasStep
+          key={loadId}
           characters={projectState.characters}
           equations={projectState.equations}
           mainCanvasState={projectState.mainCanvas}
           onUpdateMainCanvas={handleUpdateMainCanvas}
-          onExportLaserJson={handleExportLaserJson}
-          onExportProjectJson={handleExportProjectJson}
-          onImportProjectJson={handleImportProjectClick}
-          panelWidth={projectState.panelWidth ?? 96}
-          panelHeight={projectState.panelHeight ?? 280}
-          unitSpacing={projectState.unitSpacing ?? 32}
+          panelWidth={projectState.panelWidth}
+          panelHeight={projectState.panelHeight}
+          unitSpacing={projectState.unitSpacing}
           onUpdatePanelBounds={handleUpdatePanelBounds}
           onUpdateUnitSpacing={handleUpdateUnitSpacing}
-          equationPacking={{ ...DEFAULT_EQUATION_PACKING, ...projectState.equationPacking }}
+          equationPacking={projectState.equationPacking}
           onUpdateEquationPacking={handleUpdateEquationPacking}
         />
       )}
 
       {activeStep === 'step4_packing' && (
         <PackingStep
+          key={loadId}
           characters={projectState.characters}
           resolvedDots={resolvedDots}
           equationUnitDots={equationUnitDots}
-          panelWidth={projectState.panelWidth ?? 96}
-          panelHeight={projectState.panelHeight ?? 280}
-          unitSpacing={projectState.unitSpacing ?? 32}
+          panelWidth={projectState.panelWidth}
+          panelHeight={projectState.panelHeight}
+          unitSpacing={projectState.unitSpacing}
           onUpdateUnitSpacing={handleUpdateUnitSpacing}
           packingState={projectState.packingState}
           onUpdatePackingState={handleUpdatePackingState}
-          registerExportCallback={registerPackingExportCallback}
         />
       )}
 
     </div>
+    </ViewContext.Provider>
   );
 }
 

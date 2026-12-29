@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import type { CharacterBlock, EquationBlock, GridCell, PlacedCharacterInstance } from '../types/cad';
 import { flattenCharacter, flattenEquation } from '../utils/blockUtils';
 import { MiniCharacterPreview } from './MiniCharacterPreview';
+import { useUnsavedEdit, useViewState } from '../utils/viewState';
 import CanvasGrid from '../CanvasGrid';
 
 interface EquationStepProps {
@@ -27,8 +28,9 @@ export const EquationStep: React.FC<EquationStepProps> = ({
   }, [characters]);
 
   // Currently editing equation
+  const [selectedId, setSelectedId] = useViewState('equations.selectedId');
   const [editingEquation, setEditingEquation] = useState<EquationBlock>(() => {
-    return equations.length > 0 ? equations[0] : {
+    return equations.length > 0 ? equations.find(eq => eq.id === selectedId) ?? equations[0] : {
       id: 'eq_' + Date.now(),
       name: 'New Equation',
       category: 'physics',
@@ -49,13 +51,24 @@ export const EquationStep: React.FC<EquationStepProps> = ({
   const [selectedBlockIds, setSelectedBlockIds] = useState<Set<string>>(new Set());
 
   // Search & Filter
-  const [searchEquationQuery, setSearchEquationQuery] = useState('');
-  const [searchCharQuery, setSearchCharQuery] = useState('');
-  const [selectedCharCategory, setSelectedCharCategory] = useState<string>('all');
-  const [selectedCharSize, setSelectedCharSize] = useState<string>('all');
+  const [searchEquationQuery, setSearchEquationQuery] = useViewState('equations.search');
+  const [searchCharQuery, setSearchCharQuery] = useViewState('equations.charSearch');
+  const [selectedCharCategory, setSelectedCharCategory] = useViewState('equations.charCategory');
+  const [selectedCharSize, setSelectedCharSize] = useViewState('equations.charSize');
+
+  const isDirty = useMemo(() => {
+    const savedDots = editingEquation.manualDots || [];
+    return eqName !== editingEquation.name
+      || eqCategory !== editingEquation.category
+      || JSON.stringify(characterInstances) !== JSON.stringify(editingEquation.characterInstances || [])
+      || manualDots.size !== new Set(savedDots).size
+      || savedDots.some(k => !manualDots.has(k));
+  }, [editingEquation, eqName, eqCategory, characterInstances, manualDots]);
+  useUnsavedEdit('equation', eqName, isDirty);
 
   const handleSelectEquation = (eq: EquationBlock) => {
     setEditingEquation(eq);
+    setSelectedId(eq.id);
     setEqName(eq.name);
     setEqCategory(eq.category);
     setCharacterInstances(eq.characterInstances || []);
@@ -331,6 +344,7 @@ export const EquationStep: React.FC<EquationStepProps> = ({
 
         <div className="canvas-wrapper">
           <CanvasGrid
+            cameraKey="equations"
             onDotSize={24}
             offDotSize={8}
             randomPercent={0}

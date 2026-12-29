@@ -1,4 +1,6 @@
 import type { EquationPackingSettings } from '../utils/equationPacking';
+import type { ViewSettings } from '../utils/viewState';
+
 export type CharacterSize = 'sm' | 'med' | 'lg';
 export type CharacterCategory = 'letters_upper' | 'letters_lower' | 'greek' | 'numbers' | 'operators' | 'custom';
 
@@ -77,8 +79,17 @@ export interface PackingState {
   fadeSoftness?: number; // 0 = hard flip; up to 1 = flipped dots blend size along the gradient
   selectedCategories: CharacterCategory[];
   packingBorder?: number; // empty dots kept between packed characters and everything else (default 1)
-  packedCharacters?: PlacedPackedCharacter[];
-  packedBufferDots?: string[];
+  packedWithBorder: number; // packingBorder value used the last time letters were packed
+  packedCharacters: PlacedPackedCharacter[];
+}
+
+/** Pan/zoom of one canvas, with the canvas size it was saved at so other window sizes can re-center it. */
+export interface SavedCamera {
+  x: number;
+  y: number;
+  scale: number;
+  canvasWidth: number;
+  canvasHeight: number;
 }
 
 export interface ProjectState {
@@ -86,11 +97,14 @@ export interface ProjectState {
   characters: CharacterBlock[];
   equations: EquationBlock[];
   mainCanvas: MainCanvasState;
-  panelWidth?: number;
-  panelHeight?: number;
-  unitSpacing?: number;
-  packingState?: PackingState;
-  equationPacking?: EquationPackingSettings;
+  panelName: string;
+  panelWidth: number;
+  panelHeight: number;
+  unitSpacing: number;
+  packingState: PackingState;
+  equationPacking: EquationPackingSettings;
+  view: ViewSettings; // on-screen switches, filters and the open tab
+  cameras: Record<string, SavedCamera>; // pan/zoom per canvas
 }
 
 

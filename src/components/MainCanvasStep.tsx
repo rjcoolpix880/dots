@@ -3,6 +3,7 @@ import type { CharacterBlock, EquationBlock, GridCell, MainCanvasState, PlacedEq
 import { flattenEquation, flattenMainCanvas } from '../utils/blockUtils';
 import { computeBorderZone, equationTooLargeForPanel, getMainPanelCellBounds, packEquations } from '../utils/equationPacking';
 import type { EquationPackingSettings } from '../utils/equationPacking';
+import { useViewState } from '../utils/viewState';
 import CanvasGrid from '../CanvasGrid';
 
 interface MainCanvasStepProps {
@@ -10,9 +11,6 @@ interface MainCanvasStepProps {
   equations: EquationBlock[];
   mainCanvasState: MainCanvasState;
   onUpdateMainCanvas: (newState: MainCanvasState) => void;
-  onExportLaserJson: () => void;
-  onExportProjectJson: () => void;
-  onImportProjectJson: () => void;
   panelWidth: number;
   panelHeight: number;
   unitSpacing?: number;
@@ -83,27 +81,27 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
   }, [equations]);
 
   // Dot display settings (Diameter in px)
-  const [onDotSize, setOnDotSize] = useState(24);
-  const [offDotSize, setOffDotSize] = useState(8);
-  const [randomPercent, setRandomPercent] = useState(0);
-  const [randomSeed, setRandomSeed] = useState(1);
+  const [onDotSize, setOnDotSize] = useViewState('main.onDotSize');
+  const [offDotSize, setOffDotSize] = useViewState('main.offDotSize');
+  const [randomPercent, setRandomPercent] = useViewState('main.randomPercent');
+  const [randomSeed, setRandomSeed] = useViewState('main.randomSeed');
 
 
   // Panel boundary settings (passed from props)
-  const [showPanelOutline, setShowPanelOutline] = useState(true);
+  const [showPanelOutline, setShowPanelOutline] = useViewState('main.showPanelOutline');
   // Visual debug toggles
-  const [showBorderZones, setShowBorderZones] = useState(false);
-  const [colorByEquation, setColorByEquation] = useState(false);
+  const [showBorderZones, setShowBorderZones] = useViewState('main.showBorderZones');
+  const [colorByEquation, setColorByEquation] = useViewState('main.colorByEquation');
 
   // Active floating equation stamp & block selection
   const [activeStampEquation, setActiveStampEquation] = useState<EquationBlock | null>(null);
   const [selectedBlockIds, setSelectedBlockIds] = useState<Set<string>>(new Set());
 
   // Collapsible Settings State
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useViewState('main.settingsOpen');
 
   // Search in Equation Palette
-  const [searchEquation, setSearchEquation] = useState('');
+  const [searchEquation, setSearchEquation] = useViewState('main.search');
 
   // Placed equation block metadata & resolved dots for CanvasGrid
   const placedBlocks = useMemo(() => {
@@ -406,6 +404,7 @@ export const MainCanvasStep: React.FC<MainCanvasStepProps> = ({
 
         <div className="canvas-wrapper">
           <CanvasGrid
+            cameraKey="main"
             onDotSize={onDotSize}
             offDotSize={offDotSize}
             randomPercent={randomPercent}

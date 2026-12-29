@@ -219,6 +219,10 @@ body, html {
   background: rgba(239, 68, 68, 0.3);
 }
 
+.panel-name-input {
+  width: 130px;
+}
+
 .nav-action-btn {
   padding: 8px 12px;
   font-size: 12px;
